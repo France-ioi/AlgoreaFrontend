@@ -1,7 +1,7 @@
 import { defer, forkJoin, Observable, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { GetItemChildrenService } from '../../../data-access/get-item-children.service';
-import { GetItemByIdService } from 'src/app/data-access/get-item-by-id.service';
+import { GetItemByIdService, Item } from 'src/app/data-access/get-item-by-id.service';
 import { GetGroupProgressService } from 'src/app/data-access/get-group-progress.service';
 import { canCurrentUserViewContent } from '../../models/item-view-permission';
 import { ItemData } from '../../models/item-data';
@@ -17,15 +17,17 @@ export function canListGroupProgressGridChildren(itemData: ItemData): boolean {
   return !!itemData.currentResult?.startedAt && canCurrentUserViewContent(itemData.item);
 }
 
-function currentItemColumn(itemData: ItemData): DataColumn {
+function columnFromItem(item: Item): DataColumn {
   return {
-    id: itemData.item.id,
-    requiresExplicitEntry: itemData.item.requiresExplicitEntry,
-    title: itemData.item.string.title,
-    type: itemData.item.type,
-    permissions: itemData.item.permissions,
+    id: item.id,
+    requiresExplicitEntry: item.requiresExplicitEntry,
+    title: item.string.title,
+    type: item.type,
+    permissions: item.permissions,
   };
 }
+
+const currentItemColumn = (itemData: ItemData): DataColumn => columnFromItem(itemData.item);
 
 function getColumnsFromChildrenListing(
   getItemChildrenService: GetItemChildrenService,
@@ -50,6 +52,8 @@ function getColumnsFromChildrenListing(
 /**
  * The progress payload lists the current item, then each direct child the viewer can see at info level, in child order.
  * A child whose info read fails is dropped.
+ * Only the first page is read: the backend returns a (possibly zero) score for every visible item, so any page lists all columns.
+ * The first page is requested again by the rows fetch; this is accepted to keep the columns independent of paging.
  */
 function getColumnsFromProgress(
   getItemByIdService: GetItemByIdService,
@@ -65,13 +69,7 @@ function getColumnsFromProgress(
     switchMap(childIds => {
       if (childIds.length === 0) return of([]);
       return forkJoin(childIds.map(id => getItemByIdService.get(id).pipe(
-        map((item): DataColumn | null => ({
-          id: item.id,
-          requiresExplicitEntry: item.requiresExplicitEntry,
-          title: item.string.title,
-          type: item.type,
-          permissions: item.permissions,
-        })),
+        map((item): DataColumn | null => columnFromItem(item)),
         catchError(() => of(null)),
       )));
     }),

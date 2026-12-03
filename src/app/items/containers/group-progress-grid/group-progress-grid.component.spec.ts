@@ -72,6 +72,7 @@ interface Setup {
   progress?: ParticipantProgresses | Observable<ParticipantProgresses>,
   users?: { id: string, user: { login: string, firstName: string, lastName: string, groupId: string } }[],
   failingItems?: string[],
+  teamsProgress?: ParticipantProgresses,
   listChildren?: Observable<unknown[]>,
 }
 
@@ -79,6 +80,7 @@ describe('GroupProgressGridComponent', () => {
   let fixture: ComponentFixture<GroupProgressGridComponent>;
   let listChildren: jasmine.Spy;
   let getUsersProgress: jasmine.Spy;
+  let getTeamsProgress: jasmine.Spy;
   let el: HTMLElement;
 
   async function setup(s: Setup = {}): Promise<void> {
@@ -88,6 +90,7 @@ describe('GroupProgressGridComponent', () => {
       if (progress instanceof Observable) return progress;
       return of(progress);
     });
+    getTeamsProgress = jasmine.createSpy('getTeamsProgress').and.callFake(() => of(s.teamsProgress ?? []));
     const users = s.users ?? [ { id: 'u1', user: { login: 'alice', firstName: 'Alice', lastName: 'A', groupId: 'u1' } } ];
     await TestBed.configureTestingModule({
       imports: [ GroupProgressGridComponent ],
@@ -117,7 +120,7 @@ describe('GroupProgressGridComponent', () => {
           useValue: {
             pageSizes: { users: { default: 50, max: 1000 }, teams: { default: 50, max: 1000 }, groups: { default: 10, max: 20 } },
             getUsersProgress,
-            getTeamsProgress: (): Observable<ParticipantProgresses> => of([]),
+            getTeamsProgress: getTeamsProgress,
             getGroupsProgress: (): Observable<[]> => of([]),
           },
         },
@@ -223,5 +226,20 @@ describe('GroupProgressGridComponent', () => {
   it('keeps titles as links when an attempt is available even if children are not listed', async () => {
     await setup({ currentResult: result(null), progress: bothProgress });
     expect(el.querySelectorAll('th.alg-table-th a').length).toBe(3);
+  });
+
+  it('applies the same column rule when switching to teams', async () => {
+    await setup({ progress: bothProgress, teamsProgress: [ progressOf('root', 't1'), progressOf('c3', 't1') ] });
+    fixture.componentInstance.onFilterChange('Teams');
+    await fixture.whenStable();
+    expect(getTeamsProgress).toHaveBeenCalledWith('g1', [ 'root' ], jasmine.anything());
+    expect(listChildren).not.toHaveBeenCalled();
+  });
+
+  it('keeps the answer and history links in the overlay when an attempt is available', async () => {
+    await setup({ currentResult: result(null), progress: bothProgress });
+    (el.querySelector('td.user-progress-td') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(document.body.querySelector('alg-user-progress-details a[alg-button]')).not.toBeNull();
   });
 });
