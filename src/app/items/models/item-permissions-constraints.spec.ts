@@ -496,7 +496,9 @@ describe('"can_watch" permissions constraints', () => {
         isOwner: [ true, false ] as const,
       }),
     })) {
-      expect(validateCanWatch(p.receiverPermissions, p.giverPermissions)[0]).toBeDefined();
+      expect(validateCanWatch(p.receiverPermissions, p.giverPermissions)).toContain(jasmine.objectContaining({
+        permission: 'canView', expectedValue: ItemViewPerm.Content, constraintType: 'atLeast', on: 'receiver',
+      }));
     }
 
     // giver not owner
