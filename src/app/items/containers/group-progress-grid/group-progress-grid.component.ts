@@ -9,6 +9,7 @@ import { GetGroupDescendantsService } from 'src/app/data-access/get-group-descen
 import { GetGroupProgressService } from 'src/app/data-access/get-group-progress.service';
 import { ActionFeedbackService } from 'src/app/services/action-feedback.service';
 import { TypeFilter } from '../../models/composition-filter';
+import { GetItemByIdService } from 'src/app/data-access/get-item-by-id.service';
 import { GetItemChildrenService } from '../../../data-access/get-item-children.service';
 import { ItemData } from '../../models/item-data';
 import { ProgressData, UserProgressDetailsComponent } from '../../containers/user-progress-details/user-progress-details.component';
@@ -41,7 +42,7 @@ import { TooltipDirective } from 'src/app/ui-components/tooltip/tooltip.directiv
 import { UserLinkWithActionsComponent } from 'src/app/ui-components/user-link-with-actions/user-link-with-actions.component';
 import { typeCategoryOfItem } from 'src/app/items/models/item-type';
 import { RawGroupRoute, rawGroupRoute } from 'src/app/models/routing/group-route';
-import { getGroupProgressGridColumns } from './group-progress-grid-columns';
+import { canListGroupProgressGridChildren, getGroupProgressGridColumns } from './group-progress-grid-columns';
 import { groupProgressDetailMenuPositions } from './group-progress-grid-menu-positions';
 import { getRowsWithProgress } from './group-progress-grid-data';
 import { APPCONFIG } from 'src/app/config';
@@ -83,6 +84,7 @@ export type { Progress } from './group-progress-grid.types';
 })
 export class GroupProgressGridComponent {
   private getItemChildrenService = inject(GetItemChildrenService);
+  private getItemByIdService = inject(GetItemByIdService);
   private getGroupDescendantsService = inject(GetGroupDescendantsService);
   private getGroupUsersProgressService = inject(GetGroupProgressService);
   private getGroupChildrenService = inject(GetGroupChildrenService);
@@ -113,6 +115,8 @@ export class GroupProgressGridComponent {
     && canCurrentUserGivePermToItem(this.itemData().item)
   );
 
+  readonly childrenListingSkipped = computed(() => !canListGroupProgressGridChildren(this.itemData()));
+
   readonly isCSVDataFetching = this.csvExportService.isFetching;
   readonly isZipDataFetching = this.zipExportService.isFetching;
 
@@ -128,7 +132,16 @@ export class GroupProgressGridComponent {
   private readonly refresh$ = new Subject<void>();
   // columns containing results, including the first "chapter summary" one
   readonly columns$: Observable<FetchState<DataColumn[]>> = toObservable(this.itemData).pipe(
-    switchMap(itemData => getGroupProgressGridColumns(this.getItemChildrenService, itemData)),
+    // the filter and group are read when the columns are fetched (also on refresh), as they define the progress call
+    switchMap(itemData => getGroupProgressGridColumns(
+      { itemChildren: this.getItemChildrenService, itemById: this.getItemByIdService, groupProgress: this.getGroupUsersProgressService },
+      itemData,
+      {
+        groupId: this.group().id,
+        filter: this.currentFilter(),
+        pageSize: this.pageSizesForFilter(this.currentFilter()).default,
+      },
+    )),
     mapToFetchState({ resetter: this.refresh$ }),
     shareReplay(1),
   );
@@ -197,12 +210,12 @@ export class GroupProgressGridComponent {
     const itemData = this.itemData();
     const group = this.group();
     const attemptId = itemData.currentResult?.attemptId;
-    if (!attemptId) throw new Error('Unexpected: Children have been loaded, so we are sure this item has an attempt');
     this.progressOverlay.set({
       progress,
       colItem: {
         type: col.type,
-        fullRoute: itemRoute(
+        // without an attempt, there is nothing to build the answer/history links from
+        fullRoute: attemptId ? itemRoute(
           typeCategoryOfItem(col),
           col.id,
           {
@@ -214,7 +227,7 @@ export class GroupProgressGridComponent {
             },
             ...this.observedGroupRouteParam(),
           }
-        ),
+        ) : undefined,
         permissions: col.permissions,
       },
       rowGroup: {

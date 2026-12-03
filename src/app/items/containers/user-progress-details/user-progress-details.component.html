@@ -56,36 +56,38 @@
         </span>
       }
       @if (progressData(); as progressData) {
-        @if (progress.type === 'user' && progressData.colItem.type === 'Task' && progressData.progress.submissions > 0) {
-          @if (currentUser$ | async; as currentUser) {
-            <div
-              class="view-answer-section"
-              i18n-algTooltip algTooltip="You cannot view answers for this content."
-              tooltipStyleClass="secondary"
-              [tooltipDisabled]="(progressData.colItem.permissions | allowsWatchingAnswers) || progressData.progress.groupId === currentUser.groupId"
-            >
-              <a
-                [class.disabled]="!(progressData.colItem.permissions | allowsWatchingAnswers) && progressData.progress.groupId !== currentUser.groupId"
-                [routerLink]="progressData.colItem.fullRoute | with: { answer: { best: { id: progress.groupId }}} | url: ['task', 'editor']"
-                icon="ph ph-code-simple"
-                alg-button
-                (click)="onViewAnswer()"
-                i18n
+        @if (progressData.colItem.fullRoute; as fullRoute) {
+          @if (progress.type === 'user' && progressData.colItem.type === 'Task' && progressData.progress.submissions > 0) {
+            @if (currentUser$ | async; as currentUser) {
+              <div
+                class="view-answer-section"
+                i18n-algTooltip algTooltip="You cannot view answers for this content."
+                tooltipStyleClass="secondary"
+                [tooltipDisabled]="(progressData.colItem.permissions | allowsWatchingAnswers) || progressData.progress.groupId === currentUser.groupId"
               >
-                View answer
-              </a>
-            </div>
+                <a
+                  [class.disabled]="!(progressData.colItem.permissions | allowsWatchingAnswers) && progressData.progress.groupId !== currentUser.groupId"
+                  [routerLink]="fullRoute | with: { answer: { best: { id: progress.groupId }}} | url: ['task', 'editor']"
+                  icon="ph ph-code-simple"
+                  alg-button
+                  (click)="onViewAnswer()"
+                  i18n
+                >
+                  View answer
+                </a>
+              </div>
+            }
           }
+          <div class="button-section">
+            <a
+              alg-button
+              icon="ph ph-clock-counter-clockwise"
+              [routerLink]="fullRoute | with: { observedGroup: progressData.rowGroup } | url: ['history']"
+              (click)="onViewHistory()"
+              i18n
+            >History</a>
+          </div>
         }
-        <div class="button-section">
-          <a
-            alg-button
-            icon="ph ph-clock-counter-clockwise"
-            [routerLink]="progressData.colItem.fullRoute | with: { observedGroup: progressData.rowGroup } | url: ['history']"
-            (click)="onViewHistory()"
-            i18n
-          >History</a>
-        </div>
       }
     } @else {
       <span class="not-started" i18n="In progress matrix, explanation when cell is empty">Not started</span>
