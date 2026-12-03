@@ -1,6 +1,15 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [v2.97.2](https://github.com/France-ioi/AlgoreaFrontend/compare/v2.97.1...v2.97.2) - 2026-12-03
+
+- group progress: show the grid from the group's activity when the chapter's children cannot be listed, instead of an error
+- group progress: link a column title, an answer or the history only when an attempt is available
+- managers: "Select all" selects only directly managed rows, and removal skips ancestor-only managers
+- left navigation: report the correct expanded state to assistive technology, and move arrow-key focus into an open folder
+- smaller initial stylesheet, keeping only the Phosphor thin and fill icons in use
+- fix theme tokens copied into component styles, which could override a customer's colors
+
 ## [v2.97.1](https://github.com/France-ioi/AlgoreaFrontend/compare/v2.97.0...v2.97.1) - 2026-11-27
 
 - fix a closed attempt opening its task read-only again, matching the "This attempt is over" banner
