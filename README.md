@@ -107,7 +107,7 @@ test('home page loaded as usual user', async ({ page }) => {
 
 ## Create a release
 
-Ask an agent to run the `release` skill ([`.agents/skills/release/SKILL.md`](.agents/skills/release/SKILL.md)), optionally in auto mode. It drafts the `CHANGELOG.md` section from the merged PRs, proposes the version, then commits, tags, pushes and creates the GitHub release once you reply "do it". To do it by hand, follow the same steps.
+Ask an agent to run the `release` skill ([`.agents/skills/release/SKILL.md`](.agents/skills/release/SKILL.md)). It drafts the `CHANGELOG.md` section from the merged PRs, chooses the version, then commits, tags, pushes, and creates the GitHub release. To do it by hand, follow the same steps.
 
 ## Internationalization
 

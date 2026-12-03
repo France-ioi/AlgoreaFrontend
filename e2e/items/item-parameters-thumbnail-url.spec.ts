@@ -1,10 +1,26 @@
-import { test, expect } from '../common/fixture';
+import { test, expect, Page } from '../common/fixture';
 import { initAsTesterUser } from '../helpers/e2e_auth';
 import { rootItemId } from 'e2e/items/create-item-fixture';
 import { apiUrl } from 'e2e/helpers/e2e_http';
 
 const testThumbnailUrl = 'https://cdn.prod.website-files.com/66d16ac0a28e9fc29617fc2e/673b41ccea45ed2c55cf536b_angular-16-banner.jpg';
 const secondTestThumbnailUrl = 'https://www.ryadel.com/wp-content/uploads/2017/10/angular-logo.jpg';
+
+/**
+ * Register the GET /items/{id} listener before navigation so a cached (or very fast) response
+ * cannot land between `goto` starting and the waiter attaching — a race Firefox hits after a
+ * save-triggered refresh of the same URL.
+ */
+async function gotoParametersPage(page: Page, itemId: string): Promise<void> {
+  const itemGet = page.waitForResponse(resp =>
+    resp.request().method() === 'GET'
+    && resp.url() === `${apiUrl}/items/${itemId}`
+    && resp.ok());
+  await Promise.all([
+    page.goto(`a/${itemId};p=${rootItemId};pa=0/parameters`),
+    itemGet,
+  ]);
+}
 
 test.beforeEach(async ({ page }) => {
   await initAsTesterUser(page);
@@ -17,10 +33,7 @@ test('checks edit parameters - thumbnail url', async ({ page, createItem, itemCo
   const thumbnailUrlLocator = page.locator('div').filter({ hasText: /^Thumbnail url$/ });
   const thumbnailInputLocator = thumbnailUrlLocator.locator('input');
 
-  await Promise.all([
-    page.goto(`a/${createItem.itemId};p=${rootItemId};pa=0/parameters`),
-    itemContentPage.waitForItemResponse(createItem.itemId),
-  ]);
+  await gotoParametersPage(page, createItem.itemId);
   await expect.soft(page.getByRole('heading', { name: 'Display' })).toBeVisible();
 
   await test.step('Fill thumbnail url', async () => {
@@ -71,30 +84,29 @@ test('checks edit parameters - thumbnail url', async ({ page, createItem, itemCo
       itemContentPage.saveChanges(),
     ]);
     await expect.soft(thumbnailInputLocator).toHaveValue(secondTestThumbnailUrl);
-    await Promise.all([
-      page.goto(`a/${createItem.itemId};p=${rootItemId};pa=0/parameters`),
-      itemContentPage.waitForItemResponse(createItem.itemId),
-    ]);
+    await gotoParametersPage(page, createItem.itemId);
     await expect.soft(thumbnailUrlLocator).toBeVisible();
     await expect.soft(thumbnailInputLocator).toHaveValue(secondTestThumbnailUrl);
   });
 
   await test.step('Clearing the thumbnail clears display_settings', async () => {
-    const clearItemRequest = page.waitForRequest(req =>
-      req.method() === 'PUT'
-      && req.url() === `${apiUrl}/items/${createItem.itemId}`
-      && req.postData()?.includes('display_settings') === true);
+    // Wait for the response (not request): Firefox often exposes postData only after the
+    // request has been sent, so a waitForRequest predicate that reads the body can miss the PUT.
+    const clearItemPut = page.waitForResponse(resp =>
+      resp.request().method() === 'PUT'
+      && resp.url() === `${apiUrl}/items/${createItem.itemId}`
+      && resp.ok());
 
     await thumbnailInputLocator.fill('');
-    await Promise.all([
-      clearItemRequest,
+    const [ clearResponse ] = await Promise.all([
+      clearItemPut,
       itemContentPage.saveChangesAndCheckNotification(),
     ]);
+    const clearBody = clearResponse.request().postData() ?? '';
+    expect.soft(clearBody).toContain('"display_settings":{}');
+    expect.soft(clearBody).not.toContain('thumbnail_url');
 
-    await Promise.all([
-      page.goto(`a/${createItem.itemId};p=${rootItemId};pa=0/parameters`),
-      itemContentPage.waitForItemResponse(createItem.itemId),
-    ]);
+    await gotoParametersPage(page, createItem.itemId);
     await expect.soft(thumbnailUrlLocator).toBeVisible();
     await expect.soft(thumbnailInputLocator).toHaveValue('');
   });

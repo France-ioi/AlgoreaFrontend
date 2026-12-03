@@ -1,16 +1,13 @@
 ---
 name: release
-description: Cut a new AlgoreaFrontend release - changelog entry from merged PRs, version bump, commit, tag, push and GitHub release. Use when the user wants to release, bump the version, tag, or write a changelog entry. Supports auto mode (no human interaction).
+description: Cut a new AlgoreaFrontend release - changelog entry from merged PRs, version bump, commit, tag, push and GitHub release. Use when the user wants to release, bump the version, tag, or write a changelog entry.
 ---
 
 # Release
 
-Steps run in order. Two modes:
+Run every step in order in the same turn. Write the changelog, commit it, push the tag and `master`, and create the GitHub release. Report the version, entries, and release URL when the release exists.
 
-- **Interactive** (default): pause where a step says so.
-- **Auto mode**: the caller asked for it (`/release auto`, "release without asking", ...). Never pause: accept the proposed version and entries, run the release command, create the GitHub release, and report everything in the final summary.
-
-A **stop** below applies in both modes: report the reason and end the run, with nothing more committed, pushed or published.
+A **stop** ends the run: report the reason, and leave anything not yet committed, pushed, or published as it is.
 
 ## 1. Verify state
 
@@ -56,17 +53,11 @@ Skip internal-only changes (refactors, CI, tests, dependency bumps) unless they 
 |---|---|
 | Only fixes, small visual corrections, dependency bumps, internal improvements | patch (x.y.**Z+1**) |
 | Any new user-visible feature, page, option or behaviour change, or a new deployment requirement (new config key, newer backend version) | minor (x.**Y+1**.0) |
-| A sweeping change that may deserve a major (redesign, dropped feature, incompatible config) | minor too, but **flag it** so the user can choose a major bump |
+| A sweeping change that may deserve a major (redesign, dropped feature, incompatible config) | minor, and name that choice in the final summary |
 
-When in doubt between patch and minor, pick minor. In auto mode, a flagged change stays minor and the flag goes in the final summary.
+When in doubt between patch and minor, pick minor.
 
-## 5. Proposal
-
-Show the proposed version (`vX.Y.Z`, was `vA.B.C`) and the CHANGELOG section of step 6, dated today.
-
-**Interactive: stop here** until the user approves, edits the entries, or changes the version. Auto mode: continue.
-
-## 6. Update CHANGELOG.md
+## 5. Update CHANGELOG.md
 
 Insert the new section right after the `# Changelog` header and its subtitle line, before the previous latest section. Exact layout (blank line after the heading and after the bullets):
 
@@ -78,30 +69,26 @@ Insert the new section right after the `# Changelog` header and its subtitle lin
 
 ```
 
-Leave the rest of the file untouched.
+Leave the rest of the file untouched. The date is today.
 
-## 7. Commit, tag and push
+## 6. Commit, tag and push
 
-The release command, with the real version:
+Run, with the real version:
 
 ```bash
 VERSION=X.Y.Z; git add CHANGELOG.md && git commit -m "Release $VERSION" && git tag -a -m "Release v$VERSION" v$VERSION && git push origin v$VERSION && git push origin master
 ```
 
-- **Interactive**: show it, explain it commits the changelog, creates the annotated tag and pushes both, and tell the user they can either run it or reply **"do it"**. On "do it", run exactly this command, nothing else. If the user runs it themselves, wait for them to say it is done.
-- **Auto mode**: run it.
+This commits the changelog, creates the annotated tag, and pushes the tag and `master`. If any part fails, stop and report the output. Leave retries, tag deletion, and force pushes to the user.
 
-If any part fails, stop and report the output; leave recovery (retries, tag deletion, force pushes) to the user.
+Done when `HEAD` is the release commit, `git ls-remote --tags origin vX.Y.Z` shows the tag, and `master` is pushed.
 
-## 8. GitHub release
+## 7. GitHub release
 
-The tag triggers CI (build, upload of the versioned assets and Sentry sourcemaps, ops notification), but CI does not create the GitHub release; this step does, without waiting for CI. Check the tag reached `origin` (`git ls-remote --tags origin vX.Y.Z`), then build the notes from the new section's bullets and create the release:
+The tag triggers CI (build, upload of the versioned assets and Sentry sourcemaps, ops notification). CI does not create the GitHub release; this step does, without waiting for CI. Confirm the tag is on `origin`, write the new section's bullets to the notes file, and create the release only when that file is non-empty:
 
 ```bash
-VERSION=X.Y.Z; awk '/^## /{n++; next} n==1 && NF' CHANGELOG.md > /tmp/release-notes-v$VERSION.md && gh release create v$VERSION --verify-tag --title "Release $VERSION" --notes-file /tmp/release-notes-v$VERSION.md
+VERSION=X.Y.Z; git ls-remote --tags origin v$VERSION && awk '/^## /{n++; next} n==1 && NF' CHANGELOG.md > /tmp/release-notes-v$VERSION.md && test -s /tmp/release-notes-v$VERSION.md && gh release create v$VERSION --verify-tag --title "Release $VERSION" --notes-file /tmp/release-notes-v$VERSION.md
 ```
 
-- **Interactive**: show the command and the notes, and wait for **"do it"** (or the user doing it themselves).
-- **Auto mode**: run it.
-
-No assets are attached; `gh` marks it as the latest release. End with a summary: version, entries, release URL, anything flagged.
+No assets are attached. `gh` marks the release as the latest. Done when `gh release view vX.Y.Z` returns the release URL and its body is those bullets. End with the version, the entries, the release URL, and any major-bump note from step 4.
