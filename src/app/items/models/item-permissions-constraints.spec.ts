@@ -409,15 +409,26 @@ describe('"can_watch" permissions constraints', () => {
   });
 
   const values = [ ItemWatchPerm.Result, ItemWatchPerm.Answer ] as const;
+  const minViewFor = { [ItemWatchPerm.Result]: ItemViewPerm.Info, [ItemWatchPerm.Answer]: ItemViewPerm.Content } as const;
+  const acceptedViews = {
+    [ItemWatchPerm.Result]: [
+      ItemViewPerm.Info, ItemViewPerm.Content, ItemViewPerm.ContentWithDescendants, ItemViewPerm.Solution
+    ],
+    [ItemWatchPerm.Answer]: [ ItemViewPerm.Content, ItemViewPerm.ContentWithDescendants, ItemViewPerm.Solution ],
+  } as const;
+  const rejectedViews = {
+    [ItemWatchPerm.Result]: [ ItemViewPerm.None ],
+    [ItemWatchPerm.Answer]: [ ItemViewPerm.None, ItemViewPerm.Info ],
+  } as const;
 
   values.forEach(value => {
     it(`should be a able to set to "${value}" `, () => {
 
-      // giver can_watch == ItemWatchPerm.AnswerWithGrant && receiver can_view >= ItemViewPerm.Content
+      // giver can_watch == ItemWatchPerm.AnswerWithGrant && receiver can_view >= minimum for this level
       for (const p of combinations({
         receiverPermissions: combinations({
           canWatch: [ value ],
-          canView: [ ItemViewPerm.Content, ItemViewPerm.ContentWithDescendants, ItemViewPerm.Solution ] as const,
+          canView: acceptedViews[value],
         }),
         giverPermissions: combinations({
           canWatch: [ ItemWatchPerm.AnswerWithGrant ] as const,
@@ -427,18 +438,21 @@ describe('"can_watch" permissions constraints', () => {
         expect(validateCanWatch(p.receiverPermissions, p.giverPermissions)).toEqual([]);
       }
 
-      // receiver can_view < ItemViewPerm.Content
+      // receiver can_view below the minimum for this level
       for (const p of combinations({
         receiverPermissions: combinations({
           canWatch: [ value ],
-          canView: [ ItemViewPerm.None, ItemViewPerm.Info ] as const,
+          canView: rejectedViews[value],
         }),
         giverPermissions: combinations({
           canWatch: itemWatchPermValues,
           isOwner: [ true, false ] as const,
         }),
       })) {
-        expect(validateCanWatch(p.receiverPermissions, p.giverPermissions)[0]).toBeDefined();
+        const errors = validateCanWatch(p.receiverPermissions, p.giverPermissions);
+        expect(errors).toContain(jasmine.objectContaining({
+          permission: 'canView', expectedValue: minViewFor[value], constraintType: 'atLeast', on: 'receiver',
+        }));
       }
 
       // giver can_watch !== ItemWatchPerm.AnswerWithGrant
