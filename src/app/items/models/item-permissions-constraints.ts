@@ -104,9 +104,10 @@ export function validateCanWatch(
 
   const errors: ConstraintError[] = [];
 
-  // For all canWatch except 'none'
-  if (!hasAtLeastPermission(itemViewPermValues, receiverPermissions.canView)(ItemViewPerm.Content)) {
-    errors.push(genError('canView')(ItemViewPerm.Content, 'receiver', 'atLeast'));
+  // 'result' (scores and submission metadata) only needs 'info'; 'answer' levels expose submissions so they need 'content'.
+  const minimumView = receiverPermissions.canWatch === ItemWatchPerm.Result ? ItemViewPerm.Info : ItemViewPerm.Content;
+  if (!hasAtLeastPermission(itemViewPermValues, receiverPermissions.canView)(minimumView)) {
+    errors.push(genError('canView')(minimumView, 'receiver', 'atLeast'));
   }
 
   if (receiverPermissions.canWatch === ItemWatchPerm.AnswerWithGrant) {
