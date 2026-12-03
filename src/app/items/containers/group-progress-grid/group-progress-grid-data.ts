@@ -24,7 +24,7 @@ function getGroupProgressRows(
   }
 }
 
-function getGroupProgress(
+export function getGroupProgress(
   getGroupUsersProgressService: GetGroupProgressService,
   { itemId, groupId, filter, pageSize, fromId }: DataFetching,
 ): Observable<Progress[]> {

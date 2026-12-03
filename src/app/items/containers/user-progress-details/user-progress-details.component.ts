@@ -22,7 +22,7 @@ export interface ProgressData {
   progress: Progress,
   colItem: {
     type: ItemType,
-    fullRoute: FullItemRoute,
+    fullRoute?: FullItemRoute,
     permissions: ItemPermWithWatch,
   },
   rowGroup: {

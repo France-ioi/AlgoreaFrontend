@@ -12,6 +12,14 @@ _Avoid_: chapter, exercise
 A participant's try at an item. The default attempt exists for every participant. Any other attempt is created explicitly and records which attempt it was created from.
 _Avoid_: session, try, run
 
+**Current result**:
+The viewer's result for the attempt they are on for the current item. It can exist before it has been started.
+_Avoid_: active attempt
+
+**Started result**:
+A result whose start time is set.
+_Avoid_: active attempt
+
 **Default attempt**:
 The attempt that exists for a participant without being created on an item. It is the parent attempt of an item that has no parent item.
 _Avoid_: attempt zero, root attempt
@@ -26,7 +34,11 @@ _Avoid_: parent item
 
 **Parent item**:
 An ancestor of the current item on the path from a root to that item.
-_Avoid_: parent attempt
+_Avoid_: parent attempt, current item
+
+**Current item**:
+The item the page is opened on.
+_Avoid_: parent item, parent column
 
 **User**:
 The signed-in person on the platform (current session identity).

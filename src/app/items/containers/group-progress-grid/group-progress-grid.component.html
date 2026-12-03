@@ -93,6 +93,8 @@
                               with: (itemData().item.id === col.id ? { attemptId } : { parentAttemptId: attemptId }) |
                               url : [ 'progress' ]"
                           >{{ col.title }}</a>
+                        } @else {
+                          <span class="alg-text-bold">{{ col.title }}</span>
                         }
                       </div>
                     </div>
@@ -142,6 +144,9 @@
             </tbody>
           </table>
         </div>
+        @if (childrenListingSkipped() && columnsState.data.length === 1) {
+          <p class="no-children-message" i18n>Your current access rights do not allow you to list the content of this chapter.</p>
+        }
         @if (datapager.canLoadMore$ | async) {
           <div class="alg-table-load-more">
             <button
