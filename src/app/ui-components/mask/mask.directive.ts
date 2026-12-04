@@ -81,12 +81,14 @@ export class MaskDirective implements ControlValueAccessor {
   }
 
   onInput(event: Event): void {
+    const inputElement = event.target as HTMLInputElement;
+    const parsed = this.getParsedMask();
     if (this.writingValue) {
+      // The echo may have altered the DOM value; show the model again
+      this.updateElementValue(this.modelValue, parsed);
       return;
     }
 
-    const inputElement = event.target as HTMLInputElement;
-    const parsed = this.getParsedMask();
     const cursorStart = inputElement.selectionStart;
     const rawValue = this.stripSuffix(inputElement.value);
     const formatted = formatMaskValue(rawValue, parsed);

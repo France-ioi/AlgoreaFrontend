@@ -49,6 +49,7 @@ describe('DurationComponent', () => {
     await flushMacrotask();
     fixture.detectChanges();
 
+    expect(fields()[0]!.value).toBe('1');
     expect(control.pristine).toBeTrue();
     expect(control.value?.ms).toBe(Duration.fromHMS(1, 10, 15).ms);
   });

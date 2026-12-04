@@ -108,7 +108,10 @@ export class DurationComponent implements OnInit, ControlValueAccessor, Validato
   }
 
   writeValue(duration: Duration | null): void {
-    if (!duration) return;
+    if (!duration) {
+      this.lastMs = null; // a reset must not make the previously stored duration look like an echo
+      return;
+    }
     this.lastMs = duration.ms;
     this.applySegments(duration);
     this.changeDetectorRef.markForCheck();

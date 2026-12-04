@@ -211,7 +211,7 @@ describe('MaskDirective', () => {
     expect(reactiveHost.control.value).toBe('01/02/2023 08:15');
   });
 
-  it('keeps the control pristine on an unchanged input after a programmatic write', () => {
+  it('keeps the control pristine on an unchanged input after a programmatic write', async () => {
     const reactiveFixture = TestBed.createComponent(ReactiveTestHostComponent);
     reactiveFixture.detectChanges();
     const reactiveInput = reactiveFixture.nativeElement.querySelector('input') as HTMLInputElement;
@@ -219,6 +219,8 @@ describe('MaskDirective', () => {
 
     control.setValue('01/02/2023 08:15');
     control.markAsPristine();
+    // After the hold: only the "unchanged formatted value" guard prevents the dirty flag
+    await new Promise(resolve => setTimeout(resolve));
     reactiveInput.dispatchEvent(new Event('input'));
 
     expect(control.pristine).toBeTrue();
