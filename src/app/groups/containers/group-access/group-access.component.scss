@@ -1,26 +1,36 @@
+@use 'src/assets/scss/functions';
+
+.intro {
+  margin: 0 0 var(--alg-space-size-5, 1rem);
+}
+
 .item {
   display: flex;
   justify-content: space-between;
+  gap: var(--alg-space-size-5, 1rem);
   padding: 1rem 0;
-  border-bottom: 0.1rem solid var(--alg-border-color);
+  border-bottom: 0.1rem solid var(--alg-border-color, #ddd);
 
   &:last-child {
     border-bottom: none;
   }
 }
 
-.icon {
-  margin-right: var(--alg-space-size-5);
-  color: var(--alg-primary-color);
+.grant-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--alg-space-size-5, 1rem);
+  font-weight: bold;
+}
+
+.permissions {
+  margin: functions.toRem(8) 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .spinner {
   display: flex;
   justify-content: center;
   align-items: center;
-}
-
-.error {
-  margin: 0;
-  padding: var(--alg-space-size-5);
 }
