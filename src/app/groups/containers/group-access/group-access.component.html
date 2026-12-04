@@ -17,7 +17,7 @@
   />
 } @else {
   <alg-error icon="ph-duotone ph-prohibit"
-    i18n-message message="You are not allowed to manage grants for this group."
+    i18n-message message="You are not allowed to manage permissions of this group."
    />
 }
 
@@ -42,7 +42,7 @@
           <div class="grant">
             <div class="grant-header">
               @if (row.title === undefined) {
-                <i data-testid="hidden-item"><ng-container i18n>Content that you cannot view</ng-container></i> ({{ row.grant.item.id }})
+                <em data-testid="hidden-item"><ng-container i18n>Content that you cannot view</ng-container></em> ({{ row.grant.item.id }})
               } @else {
                 <span
                   [algShowOverlay]="overlay"
@@ -99,7 +99,8 @@
             </ul>
           </div>
           @if (row.grant.sourceGroup.currentUserCanGrantGroupAccess) {
-            <button class="size-s stroke" alg-button type="button" data-testid="edit-grant" (click)="edit(row)" i18n>Edit</button>
+            <button class="size-s stroke" alg-button type="button" data-testid="edit-grant" (click)="edit(row)"
+              [attr.aria-label]="editLabel(row)" i18n>Edit</button>
           }
         </div>
       } @empty {

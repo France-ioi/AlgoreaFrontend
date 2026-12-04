@@ -1,3 +1,5 @@
+@use 'src/assets/scss/functions';
+
 .intro {
   margin: 0 0 var(--alg-space-size-5, 1rem);
 }
@@ -22,7 +24,7 @@
 }
 
 .permissions {
-  margin: 0.5rem 0 0;
+  margin: functions.toRem(8) 0 0;
   padding: 0;
   list-style: none;
 }
