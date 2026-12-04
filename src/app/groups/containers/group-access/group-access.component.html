@@ -1,79 +1,110 @@
 @if (group().currentUserCanGrantGroupAccess) {
-  <h2 class="alg-h2 alg-text-normal alg-base-title-space" i18n>Activity associated to {{ group().name }}</h2>
-  @if (rootActivityState$ | async; as rootActivityState) {
-    @if (rootActivityState.isFetching) {
-      <div class="spinner">
-        <alg-loading size="medium" />
-      </div>
-    }
-    @if (rootActivityState.isError) {
-      <alg-error icon="ph-duotone ph-warning-circle"
-        i18n-message message="Error while loading the root activity."
-        [showRefreshButton]="true"
-        refreshButtonType="refresh"
-        (refresh)="refresh()"
-       />
-    }
-    @if (rootActivityState.isReady) {
-      @if (rootActivityState.data) {
-        <div class="item">
-          <div>
-            <i class="icon ph-duotone ph-folder"></i>
-            <strong><ng-container i18n>Root activity:</ng-container> {{ rootActivityState.data.string.title }}</strong>
-          </div>
-        </div>
-      } @else {
-        <div i18n>This group has no root activity.</div>
-      }
-    }
+  <p class="intro" i18n>
+    A member of this group may also hold grants through other groups. Those grants are not listed here.
+  </p>
+  @if (editError()) {
+    <alg-error icon="ph-duotone ph-warning-circle" i18n-message message="Error while loading your permissions on this content." />
   }
-  <h2 class="alg-h2 alg-text-normal alg-base-title-space" i18n>Specific permissions given to the group on content</h2>
-  @if (permissionState$ | async; as permissionState) {
-    @if (permissionState.isFetching) {
-      <div class="spinner">
-        <alg-loading size="medium" />
-      </div>
-    }
-    @if (permissionState.isError) {
-      <alg-error icon="ph-duotone ph-warning-circle"
-        i18n-message message="Error while loading permissions."
-        [showRefreshButton]="true"
-        refreshButtonType="refresh"
-        (refresh)="refreshPermissions()"
-       />
-    }
-    @if (permissionState.isReady) {
-      @if (permissionState.data.length > 1) {
-        @for (grantedPermission of permissionState.data; track grantedPermission) {
-          <div class="item">
-            <div>
-              <i class="icon ph-duotone ph-folder"></i>
-              <strong>
-                {{ grantedPermission.item.title }}.
-              </strong>
-              @if (grantedPermission.sourceGroup.id !== group().id && grantedPermission.group.id !== group().id) {
-                <span i18n>Given by</span>
-                <a
-                  class="alg-link"
-                  [routerLink]="{ id: grantedPermission.sourceGroup.id, isUser: false } | groupLink"
-                >
-                  {{ grantedPermission.sourceGroup.name }}
-                </a>
-              } @else {
-                <span i18n>Given by this group</span>
-              }
-            </div>
-            <alg-group-permissions [permissions]="grantedPermission.permissions" />
-          </div>
-        }
-      } @else {
-        <div i18n>This group has no specific permissions.</div>
-      }
-    }
-  }
+
+  <h2 class="alg-h2 alg-text-normal alg-base-title-space" i18n>Given to the whole group</h2>
+  <ng-container
+    *ngTemplateOutlet="section; context: { $implicit: wholeGroupState$ | async, descendants: false }"
+  />
+
+  <h2 class="alg-h2 alg-text-normal alg-base-title-space" i18n>Given to specific descendants of this group</h2>
+  <ng-container
+    *ngTemplateOutlet="section; context: { $implicit: descendantsState$ | async, descendants: true }"
+  />
 } @else {
   <alg-error icon="ph-duotone ph-prohibit"
-    i18n-message message="You are not allowed to manage permissions of this group."
+    i18n-message message="You are not allowed to manage grants for this group."
    />
 }
 
+<ng-template #section let-state let-descendants="descendants">
+  @if (state) {
+    @if (state.isFetching) {
+      <div class="spinner">
+        <alg-loading size="medium" />
+      </div>
+    }
+    @if (state.isError) {
+      <alg-error icon="ph-duotone ph-warning-circle"
+        i18n-message message="Error while loading grants."
+        [showRefreshButton]="true"
+        refreshButtonType="refresh"
+        (refresh)="retry(descendants)"
+       />
+    }
+    @if (state.isReady) {
+      @for (row of state.data; track trackGrant(row)) {
+        <div class="item" data-testid="grant-row">
+          <div class="grant">
+            <div class="grant-header">
+              @if (row.title === undefined) {
+                <i data-testid="hidden-item"><ng-container i18n>Content that you cannot view</ng-container></i> ({{ row.grant.item.id }})
+              } @else {
+                <span
+                  [algShowOverlay]="overlay"
+                  (overlayOpenEvent)="overlayItemId.set(row.grant.item.id)"
+                  (overlayCloseEvent)="overlayItemId.set(undefined)"
+                  #trigger="algShowOverlay"
+                >
+                  <a class="alg-link" [routerLink]="row.grant.item | itemRoute | url" algShowOverlayHoverTarget>{{ row.title }}</a>
+                </span>
+                <ng-template #overlay>
+                  <alg-path-suggestion [itemId]="overlayItemId()" (resize)="trigger.updatePosition()" />
+                </ng-template>
+              }
+              <span class="receiver">
+                <a class="alg-link" data-testid="receiver" [routerLink]="row.grant.group | groupLink">{{ row.grant.group.name }}</a>
+              </span>
+              @if (row.givenBy; as givenBy) {
+                <span data-testid="given-by">
+                  <ng-container i18n>given by</ng-container>{{ ' ' }}<a class="alg-link" [routerLink]="{ id: givenBy.id, isUser: false } | groupLink">{{ givenBy.name }}</a>
+                </span>
+              }
+            </div>
+            <ul class="permissions">
+              @if (row.entry; as entry) {
+                <li>
+                  <span i18n>Can enter</span>:
+                  @if (entry.kind === 'always') {
+                    <ng-container i18n>Always</ng-container>
+                  } @else if (entry.kind === 'from') {
+                    <ng-container i18n>From {{ entry.from | date: 'dd/MM/yyyy HH:mm' }} ({{ entry.from | timeZoneName }})</ng-container>
+                  } @else {
+                    <ng-container i18n>
+                      From {{ entry.from | date: 'dd/MM/yyyy HH:mm' }} ({{ entry.from | timeZoneName }})
+                      until {{ entry.until | date: 'dd/MM/yyyy HH:mm' }} ({{ entry.until | timeZoneName }})
+                    </ng-container>
+                  }
+                </li>
+              }
+              @for (level of row.levels; track level.label) {
+                <li>{{ level.label }}: {{ level.value }}</li>
+              }
+              @if (row.canAttachOfficialSessions) {
+                <li i18n>Can attach official sessions</li>
+              }
+              @if (row.isOwner) {
+                <li i18n>Is owner</li>
+              }
+              @if (row.grant.permissions.canRequestHelpTo; as helpTarget) {
+                <li>
+                  <ng-container i18n>Can request help</ng-container>:
+                  <a class="alg-link" data-testid="help-target" [routerLink]="helpTarget | groupLink">{{ helpTarget.name }}</a>
+                </li>
+              }
+            </ul>
+          </div>
+          @if (row.grant.sourceGroup.currentUserCanGrantGroupAccess) {
+            <button class="size-s stroke" alg-button type="button" data-testid="edit-grant" (click)="edit(row)" i18n>Edit</button>
+          }
+        </div>
+      } @empty {
+        <div i18n>No grants.</div>
+      }
+    }
+  }
+</ng-template>
