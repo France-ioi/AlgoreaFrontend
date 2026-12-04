@@ -33,8 +33,10 @@ export class MaskDirective implements ControlValueAccessor {
 
   private onChange: (value: string) => void = () => {};
   private onTouched: () => void = () => {};
-  // Setting input.value does not fire 'input'; kept in case future code dispatches events during writeValue.
+  // Setting input.value does not fire 'input' synchronously, but Firefox may queue one right after a programmatic
+  // write, so the flag is held until a macrotask later.
   private writingValue = false;
+  private writingTimer: ReturnType<typeof setTimeout> | undefined;
   private modelValue = '';
 
   writeValue(value: unknown): void {
@@ -50,7 +52,10 @@ export class MaskDirective implements ControlValueAccessor {
     if (formatted !== incoming) {
       this.onChange(formatted);
     }
-    this.writingValue = false;
+    clearTimeout(this.writingTimer);
+    this.writingTimer = setTimeout(() => {
+      this.writingValue = false;
+    });
   }
 
   private toModelString(value: unknown): string {
@@ -84,8 +89,11 @@ export class MaskDirective implements ControlValueAccessor {
     const parsed = this.getParsedMask();
     const cursorStart = inputElement.selectionStart;
     const rawValue = this.stripSuffix(inputElement.value);
-    this.modelValue = formatMaskValue(rawValue, parsed);
+    const formatted = formatMaskValue(rawValue, parsed);
+    const unchanged = formatted === this.modelValue;
+    this.modelValue = formatted;
     this.updateElementValue(this.modelValue, parsed, cursorStart);
+    if (unchanged) return; // no-op event (e.g. Firefox echo): don't make the control dirty
     this.onChange(this.modelValue);
   }
 

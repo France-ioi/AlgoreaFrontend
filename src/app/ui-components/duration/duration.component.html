@@ -8,6 +8,7 @@
         <input
           class="alg-input"
           data-testid="input-date"
+          autocomplete="off"
           algMask="9||99||999"
           placeholder="DDD"
           [(ngModel)]="days"
@@ -24,6 +25,7 @@
         <input
           class="alg-input"
           data-testid="input-date"
+          autocomplete="off"
           [algMask]="showField().days ?  '0||00' : '0||00||000'"
           [placeholder]="showField().days ? 'HH' : 'HHH'"
           [(ngModel)]="hours"
@@ -40,6 +42,7 @@
         <input
           class="alg-input"
           data-testid="input-date"
+          autocomplete="off"
           algMask="0||00"
           placeholder="MM"
           [(ngModel)]="minutes"
@@ -56,6 +59,7 @@
         <input
           class="alg-input"
           data-testid="input-date"
+          autocomplete="off"
           algMask="0||00"
           placeholder="SS"
           [(ngModel)]="seconds"

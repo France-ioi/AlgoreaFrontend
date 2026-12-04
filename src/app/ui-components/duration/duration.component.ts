@@ -85,6 +85,10 @@ export class DurationComponent implements OnInit, ControlValueAccessor, Validato
       : this.injector.get(NgControl, null)?.control ?? undefined;
   }
 
+  private lastMs: number | null = null;
+  private ignoringEchoes = false;
+  private echoTimer: ReturnType<typeof setTimeout> | undefined;
+
   private onChange: (duration: Duration | null) => void = () => {};
 
   validate(control: AbstractControl): ValidationErrors | null {
@@ -105,6 +109,19 @@ export class DurationComponent implements OnInit, ControlValueAccessor, Validato
 
   writeValue(duration: Duration | null): void {
     if (!duration) return;
+    this.lastMs = duration.ms;
+    this.applySegments(duration);
+    this.changeDetectorRef.markForCheck();
+    // Firefox may dispatch an `input` on the fields after the programmatic write (see MaskDirective); those
+    // echoes must not reach the parent form, which was just marked pristine.
+    this.ignoringEchoes = true;
+    clearTimeout(this.echoTimer);
+    this.echoTimer = setTimeout(() => {
+      this.ignoringEchoes = false;
+    });
+  }
+
+  private applySegments(duration: Duration): void {
     switch (this.layout()) {
       case 'HMS':
         [ this.hours, this.minutes, this.seconds ] = duration.getHMS();
@@ -113,7 +130,6 @@ export class DurationComponent implements OnInit, ControlValueAccessor, Validato
         [ this.days, this.hours, this.minutes ] = duration.getDHM();
         break;
     }
-    this.changeDetectorRef.markForCheck();
   }
 
   registerOnChange(fn: (duration: Duration | null) => void): void {
@@ -124,16 +140,18 @@ export class DurationComponent implements OnInit, ControlValueAccessor, Validato
   }
 
   emitValue(duration: Duration | null): void {
+    this.lastMs = duration?.ms ?? null;
     this.onChange(duration);
   }
 
   handleChange(): void {
-    switch (this.layout()) {
-      case 'DHM':
-        return this.emitValue(this.handleDHMChange());
-      case 'HMS':
-        return this.emitValue(this.handleHMSChange());
+    const duration = this.layout() === 'DHM' ? this.handleDHMChange() : this.handleHMSChange();
+    if (this.lastMs !== null && (this.ignoringEchoes || duration?.ms === this.lastMs)) {
+      // Hydration echo, or the same duration typed differently (`01` vs `1`): restore the canonical segments
+      this.applySegments(new Duration(this.lastMs));
+      return;
     }
+    this.emitValue(duration);
   }
 
   private handleHMSChange(): Duration | null {
