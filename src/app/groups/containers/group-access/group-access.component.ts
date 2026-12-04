@@ -15,7 +15,6 @@ import { GroupLinkPipe } from 'src/app/pipes/groupLink';
 import { ItemRoutePipe } from 'src/app/pipes/itemRoute';
 import { RouteUrlPipe } from 'src/app/pipes/routeUrl';
 import { TimeZoneNamePipe } from 'src/app/pipes/timeZoneName';
-import { ActionFeedbackService } from 'src/app/services/action-feedback.service';
 import { ErrorComponent } from 'src/app/ui-components/error/error.component';
 import { LoadingComponent } from 'src/app/ui-components/loading/loading.component';
 import { ButtonComponent } from 'src/app/ui-components/button/button.component';
@@ -66,7 +65,6 @@ const noGiverPermissions: ItemCorePerm = {
 export class GroupAccessComponent {
   private getItemByIdService = inject(GetItemByIdService);
   private grantedPermissionsService = inject(GrantedPermissionsService);
-  private actionFeedbackService = inject(ActionFeedbackService);
   private dialogService = inject(Dialog);
   private destroyRef = inject(DestroyRef);
 
@@ -115,7 +113,7 @@ export class GroupAccessComponent {
     this.getItemByIdService.get(item.id).pipe(
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
-      next: loaded => this.openEditor(row, loaded.permissions, item.requiresExplicitEntry ?? loaded.requiresExplicitEntry),
+      next: loaded => this.openEditor(row, loaded.permissions, item.requiresExplicitEntry ?? false),
       error: () => this.editError.set(true),
     });
   }
@@ -137,6 +135,12 @@ export class GroupAccessComponent {
       filter(changed => !!changed),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(() => this.reloadAll$.next());
+  }
+
+  protected editLabel(row: GrantRow): string {
+    const { item, group } = row.grant;
+    const title = item.string ? item.string.title ?? '' : $localize`Content that you cannot view (${item.id})`;
+    return $localize`Edit grant on ${title} given to ${group.name}`;
   }
 
   protected trackGrant(row: GrantRow): string {

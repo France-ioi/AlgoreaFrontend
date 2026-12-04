@@ -79,7 +79,7 @@ describe('GroupAccessComponent', () => {
 
   it('shows the not-allowed message and fetches nothing without group access', () => {
     setup(false);
-    expect(text(el())).toContain('You are not allowed to manage grants for this group.');
+    expect(text(el())).toContain('You are not allowed to manage permissions of this group.');
     http.expectNone(() => true);
   });
 
@@ -126,7 +126,7 @@ describe('GroupAccessComponent', () => {
     flush([ grant({ item: { id: '99', type: 'Task' } }) ], []);
     const row = rows()[0]!;
     expect(text(row)).toContain('Content that you cannot view (99)');
-    expect(row.querySelector('i[data-testid=hidden-item]')).not.toBeNull();
+    expect(row.querySelector('em[data-testid=hidden-item]')).not.toBeNull();
     expect(row.querySelectorAll('a').length).toBe(1); // receiver only
   });
 

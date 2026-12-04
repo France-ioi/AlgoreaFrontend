@@ -37,7 +37,7 @@ const grantedPermissionSchema = z.object({
   permissions: itemCorePermSchema
     .and(itemSessionPermSchema)
     .and(itemEntryTimePermSchema)
-    .and(z.object({ canRequestHelpTo: helpTargetSchema.nullish() })),
+    .and(z.object({ canRequestHelpTo: helpTargetSchema.nullable() })),
 });
 
 export type GrantedPermission = z.infer<typeof grantedPermissionSchema>;
