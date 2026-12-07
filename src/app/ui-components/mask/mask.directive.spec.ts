@@ -106,6 +106,10 @@ describe('MaskDirective', () => {
     host = fixture.componentInstance;
     fixture.detectChanges();
     input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    // writeValue holds back input events for one macrotask (Firefox echo), so let the initial write settle:
+    // ngModel writes in a microtask, which starts that macrotask hold
+    await Promise.resolve();
+    await new Promise(resolve => setTimeout(resolve));
   });
 
   it('limits numeric input length', () => {
@@ -205,5 +209,21 @@ describe('MaskDirective', () => {
 
     expect(reactiveInput.value).toBe('01/02/2023 08:15');
     expect(reactiveHost.control.value).toBe('01/02/2023 08:15');
+  });
+
+  it('keeps the control pristine on an unchanged input after a programmatic write', async () => {
+    const reactiveFixture = TestBed.createComponent(ReactiveTestHostComponent);
+    reactiveFixture.detectChanges();
+    const reactiveInput = reactiveFixture.nativeElement.querySelector('input') as HTMLInputElement;
+    const { control } = reactiveFixture.componentInstance;
+
+    control.setValue('01/02/2023 08:15');
+    control.markAsPristine();
+    // After the hold: only the "unchanged formatted value" guard prevents the dirty flag
+    await new Promise(resolve => setTimeout(resolve));
+    reactiveInput.dispatchEvent(new Event('input'));
+
+    expect(control.pristine).toBeTrue();
+    expect(reactiveInput.value).toBe('01/02/2023 08:15');
   });
 });
