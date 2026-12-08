@@ -94,15 +94,54 @@ describe('GroupAccessComponent', () => {
     expect(el().querySelector('table')).toBeNull();
   });
 
-  it('lists a single grant per section, with receiver link and only the given permissions', () => {
+  it('lists a single non-owner grant per section, with receiver link and only the given permissions', () => {
     setup();
-    flush([ grant({}, { can_view: 'content', can_edit: 'all', can_make_session_official: true, is_owner: true }) ], [ grant() ]);
+    flush([ grant({}, { can_view: 'content', can_edit: 'all', can_make_session_official: true }) ], [ grant() ]);
     expect(rows().length).toBe(2);
     const row = rows()[0]!;
     expect(row.querySelector('[data-testid=receiver]')!.getAttribute('href')).toContain('1');
     expect(text(row.querySelector('[data-testid=receiver]')!)).toBe('Receiver');
-    expect(lines(row)).toEqual([ 'Can view: Content', 'Can edit: All', 'Can attach official sessions', 'Is owner' ]);
+    expect(lines(row)).toEqual([
+      'Can view: Content',
+      'Can edit: All',
+      'Can attach official sessions: Yes',
+    ]);
     expect(lines(rows()[1]!)).toEqual([]);
+  });
+
+  it('shows owner as Yes and suppresses entry, level, and session permissions', () => {
+    setup();
+    flush([ grant({}, {
+      can_view: 'content',
+      can_grant_view: 'content',
+      can_watch: 'answer',
+      can_edit: 'all',
+      can_make_session_official: true,
+      is_owner: true,
+      can_enter_from: iso(-1),
+      can_enter_until: '9999-12-31T23:59:59Z',
+    }) ], []);
+    expect(lines(rows()[0]!)).toEqual([ 'Is owner: Yes' ]);
+  });
+
+  it('keeps Can request help visible on owner rows when a help target is set', () => {
+    setup();
+    flush([ grant({}, {
+      is_owner: true,
+      can_view: 'content',
+      can_make_session_official: true,
+      can_request_help_to: '8',
+    }) ], []);
+    expect(lines(rows()[0]!)).toEqual([
+      'Is owner: Yes',
+      'Can request help: group (8)',
+    ]);
+  });
+
+  it('omits false boolean permissions for non-owner grants', () => {
+    setup();
+    flush([ grant({}, { can_view: 'content', can_make_session_official: false, is_owner: false }) ], []);
+    expect(lines(rows()[0]!)).toEqual([ 'Can view: Content' ]);
   });
 
   it('shows "given by" only when the source group is not the receiver', () => {

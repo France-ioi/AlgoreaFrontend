@@ -99,34 +99,41 @@
                       </td>
                       <td class="alg-table-td permissions-col">
                         <ul class="permissions">
-                          @if (row.entry; as entry) {
-                            <li>
-                              <span i18n>Can enter</span>:
-                              @if (entry.kind === 'always') {
-                                <span class="level-value" i18n>Always</span>
-                              } @else if (entry.kind === 'from') {
-                                <span class="level-value" i18n>
-                                  From {{ entry.from | date: 'dd/MM/yyyy HH:mm' }} ({{ entry.from | timeZoneName }})
-                                </span>
-                              } @else {
-                                <span class="level-value" i18n>
-                                  From {{ entry.from | date: 'dd/MM/yyyy HH:mm' }} ({{ entry.from | timeZoneName }})
-                                  until {{ entry.until | date: 'dd/MM/yyyy HH:mm' }} ({{ entry.until | timeZoneName }})
-                                </span>
-                              }
-                            </li>
-                          }
-                          @for (level of row.levels; track level.label) {
-                            <li class="level">
-                              <span>{{ level.label }}: <span class="level-value">{{ level.value }}</span></span>
-                              <alg-progress-level aria-hidden="true" [valuesLength]="level.levelCount" [value]="level.level" />
-                            </li>
-                          }
-                          @if (row.canAttachOfficialSessions) {
-                            <li i18n>Can attach official sessions</li>
-                          }
                           @if (row.isOwner) {
-                            <li i18n>Is owner</li>
+                            <li>
+                              <ng-container i18n>Is owner</ng-container>:
+                              <span class="level-value" i18n>Yes</span>
+                            </li>
+                          } @else {
+                            @if (row.entry; as entry) {
+                              <li>
+                                <span i18n>Can enter</span>:
+                                @if (entry.kind === 'always') {
+                                  <span class="level-value" i18n>Always</span>
+                                } @else if (entry.kind === 'from') {
+                                  <span class="level-value" i18n>
+                                    From {{ entry.from | date: 'dd/MM/yyyy HH:mm' }} ({{ entry.from | timeZoneName }})
+                                  </span>
+                                } @else {
+                                  <span class="level-value" i18n>
+                                    From {{ entry.from | date: 'dd/MM/yyyy HH:mm' }} ({{ entry.from | timeZoneName }})
+                                    until {{ entry.until | date: 'dd/MM/yyyy HH:mm' }} ({{ entry.until | timeZoneName }})
+                                  </span>
+                                }
+                              </li>
+                            }
+                            @for (level of row.levels; track level.label) {
+                              <li class="level">
+                                <span>{{ level.label }}: <span class="level-value">{{ level.value }}</span></span>
+                                <alg-progress-level aria-hidden="true" [valuesLength]="level.levelCount" [value]="level.level" />
+                              </li>
+                            }
+                            @if (row.canAttachOfficialSessions) {
+                              <li>
+                                <ng-container i18n>Can attach official sessions</ng-container>:
+                                <span class="level-value" i18n>Yes</span>
+                              </li>
+                            }
                           }
                           @if (row.grant.permissions.canRequestHelpTo; as helpGroupId) {
                             <li>
