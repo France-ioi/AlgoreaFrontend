@@ -1,36 +1,55 @@
 @use 'src/assets/scss/functions';
 
+:host .alg-table-td {
+  // Padding and top alignment so a multi-line permissions cell does not sit on a single-line row height.
+  padding-top: functions.toRem(10);
+  padding-bottom: functions.toRem(10);
+  vertical-align: top;
+}
+
 .intro {
   margin: 0 0 var(--alg-space-size-5, 1rem);
-}
-
-.item {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--alg-space-size-5, 1rem);
-  padding: 1rem 0;
-  border-bottom: 0.1rem solid var(--alg-border-color, #ddd);
-
-  &:last-child {
-    border-bottom: none;
-  }
-}
-
-.grant-header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--alg-space-size-5, 1rem);
-  font-weight: bold;
-}
-
-.permissions {
-  margin: functions.toRem(8) 0 0;
-  padding: 0;
-  list-style: none;
 }
 
 .spinner {
   display: flex;
   justify-content: center;
   align-items: center;
+}
+
+.permissions-col {
+  min-width: functions.toRem(240);
+}
+
+.permissions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: functions.toRem(2) 0;
+  }
+}
+
+.level {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--alg-space-size-3, 0.5rem);
+}
+
+.level-value,
+.given-by {
+  color: var(--alg-secondary-color, #666);
+  font-size: functions.toRem(12);
+}
+
+.action-td {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.empty-message {
+  margin: 0;
 }

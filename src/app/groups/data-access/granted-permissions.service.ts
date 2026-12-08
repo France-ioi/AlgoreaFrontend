@@ -19,10 +19,10 @@ const grantedPermissionSchema = z.object({
     name: z.string(),
     currentUserCanGrantGroupAccess: z.boolean(),
   }),
+  // id and name only: this view does not return a group type
   group: z.object({
     id: z.string(),
     name: z.string(),
-    type: z.string(),
   }),
   item: z.object({
     id: z.string(),

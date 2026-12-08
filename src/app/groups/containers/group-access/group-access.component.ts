@@ -17,7 +17,9 @@ import { RouteUrlPipe } from 'src/app/pipes/routeUrl';
 import { TimeZoneNamePipe } from 'src/app/pipes/timeZoneName';
 import { ErrorComponent } from 'src/app/ui-components/error/error.component';
 import { LoadingComponent } from 'src/app/ui-components/loading/loading.component';
-import { ButtonComponent } from 'src/app/ui-components/button/button.component';
+import { ButtonIconComponent } from 'src/app/ui-components/button-icon/button-icon.component';
+import { ProgressLevelComponent } from 'src/app/ui-components/progress-level/progress-level.component';
+import { TooltipDirective } from 'src/app/ui-components/tooltip/tooltip.directive';
 import { PathSuggestionComponent } from 'src/app/containers/path-suggestion/path-suggestion.component';
 import { ShowOverlayDirective } from 'src/app/ui-components/overlay/show-overlay.directive';
 import { ShowOverlayHoverTargetDirective } from 'src/app/ui-components/overlay/show-overlay-hover-target.directive';
@@ -56,7 +58,9 @@ const noGiverPermissions: ItemCorePerm = {
     ItemRoutePipe,
     RouteUrlPipe,
     TimeZoneNamePipe,
-    ButtonComponent,
+    ButtonIconComponent,
+    ProgressLevelComponent,
+    TooltipDirective,
     PathSuggestionComponent,
     ShowOverlayDirective,
     ShowOverlayHoverTargetDirective,
@@ -125,7 +129,8 @@ export class GroupAccessComponent {
       data: {
         currentUserPermissions,
         item: { id: item.id, requiresExplicitEntry, string: { title: item.string ? item.string.title : hiddenTitle } },
-        group: rawGroupRoute(group),
+        // The granted-permissions view returns no receiver type, so the route is always a group route.
+        group: rawGroupRoute({ id: group.id, isUser: false }),
         permReceiverName: group.name,
         sourceGroup: rawGroupRoute({ id: sourceGroup.id, isUser: false }),
         permGiverName: sourceGroup.name,

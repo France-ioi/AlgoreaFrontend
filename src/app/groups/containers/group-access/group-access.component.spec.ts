@@ -20,7 +20,7 @@ const noEnter = { can_enter_from: '9999-12-31T23:59:59Z', can_enter_until: '9999
 function grant(overrides: Record<string, unknown> = {}, perms: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     source_group: { id: '1', name: 'Source', current_user_can_grant_group_access: false },
-    group: { id: '1', name: 'Receiver', type: 'Class' },
+    group: { id: '1', name: 'Receiver' },
     item: { id: '10', type: 'Chapter', requires_explicit_entry: false, string: { title: 'Title', language_tag: 'en' } },
     permissions: {
       can_view: 'none', can_grant_view: 'none', can_watch: 'none', can_edit: 'none', is_owner: false,
@@ -90,6 +90,7 @@ describe('GroupAccessComponent', () => {
     expect(text(el())).toContain('Given to the whole group');
     expect(text(el())).toContain('Given to specific descendants of this group');
     expect(text(el()).match(/No grants\./g)?.length).toBe(2);
+    expect(el().querySelector('table')).toBeNull();
   });
 
   it('lists a single grant per section, with receiver link and only the given permissions', () => {
@@ -115,10 +116,12 @@ describe('GroupAccessComponent', () => {
     expect(givenBy.querySelector('a')!.getAttribute('href')).toContain('5');
   });
 
-  it('links a user receiver to the user page', () => {
+  it('links a receiver to the group page', () => {
     setup();
-    flush([], [ grant({ group: { id: '7', name: 'Alice', type: 'User' } }) ]);
-    expect(rows()[0]!.querySelector('[data-testid=receiver]')!.getAttribute('href')).toContain('users');
+    flush([], [ grant({ group: { id: '7', name: 'Alice' } }) ]);
+    const href = rows()[0]!.querySelector('[data-testid=receiver]')!.getAttribute('href')!;
+    expect(href).toContain('by-id');
+    expect(href).not.toContain('users');
   });
 
   it('shows hidden items as italic label with id, without link', () => {
@@ -166,6 +169,39 @@ describe('GroupAccessComponent', () => {
     });
   });
 
+  it('renders each section as a table and the title as a plain link', () => {
+    setup();
+    flush([ grant() ], [ grant() ]);
+    expect(el().querySelectorAll('table.alg-table-v2').length).toBe(2);
+    const title = rows()[0]!.querySelector('a.alg-link')!;
+    expect(title.classList.contains('font-bold')).toBeFalse();
+    expect(title.className).not.toContain('bold');
+  });
+
+  it('shows level permissions as dots on the editor scale and leaves Can enter as text', () => {
+    setup();
+    flush([ grant({}, {
+      can_view: 'content',
+      can_edit: 'all',
+      can_enter_from: iso(-1),
+      can_enter_until: '9999-12-31T23:59:59Z',
+    }) ], []);
+    const row = rows()[0]!;
+    const level = (label: string): Element => {
+      const item = Array.from(row.querySelectorAll('.permissions li.level')).find(li => li.textContent!.includes(label));
+      expect(item).withContext(label).toBeDefined();
+      return item!;
+    };
+    const counts = (li: Element): { total: number, active: number } => ({
+      total: li.querySelectorAll('.progress-level-item').length,
+      active: li.querySelectorAll('.progress-level-item-active').length,
+    });
+    expect(counts(level('Can view'))).toEqual({ total: 4, active: 2 });
+    expect(counts(level('Can edit'))).toEqual({ total: 3, active: 2 });
+    const enter = Array.from(row.querySelectorAll('.permissions li')).find(li => li.textContent!.includes('Can enter'))!;
+    expect(enter.querySelector('alg-progress-level')).toBeNull();
+  });
+
   it('shows the help target as a link', () => {
     setup();
     flush([ grant({}, { can_request_help_to: { id: '8', name: 'Helpers', type: 'Team' } }) ], []);
@@ -197,6 +233,16 @@ describe('GroupAccessComponent', () => {
       expect(rows().map(r => !!r.querySelector('[data-testid=edit-grant]'))).toEqual([ false, true ]);
     });
 
+    it('is a pen icon button labelled for the grant', () => {
+      setup();
+      flush([ grant({ source_group: manageable }) ], []);
+      const button = editButtons()[0]!;
+      expect(button.tagName).toBe('BUTTON');
+      expect(button.classList.contains('size-xs')).toBeTrue();
+      expect(button.querySelector('.ph-pencil-simple')).not.toBeNull();
+      expect(button.getAttribute('aria-label')).toBe('Edit grant on Title given to Receiver');
+    });
+
     it('opens the editor with the current user permissions on a visible item, then reloads after save', () => {
       setup();
       const perms = { canView: 'solution' };
@@ -204,7 +250,7 @@ describe('GroupAccessComponent', () => {
       flush(
         [ grant({
           source_group: manageable,
-          group: { id: '7', name: 'Alice', type: 'User' },
+          group: { id: '7', name: 'Alice' },
           item: { id: '10', type: 'Chapter', requires_explicit_entry: true, string: { title: 'Title', language_tag: 'en' } },
         }) ],
         [],
@@ -216,7 +262,7 @@ describe('GroupAccessComponent', () => {
       expect(config.data).toEqual(jasmine.objectContaining({
         currentUserPermissions: perms,
         item: { id: '10', requiresExplicitEntry: true, string: { title: 'Title' } },
-        group: jasmine.objectContaining({ id: '7', contentType: 'user' }),
+        group: jasmine.objectContaining({ id: '7', contentType: 'group' }),
         sourceGroup: jasmine.objectContaining({ id: '3', contentType: 'group' }),
         permReceiverName: 'Alice',
         permGiverName: 'Manageable',
