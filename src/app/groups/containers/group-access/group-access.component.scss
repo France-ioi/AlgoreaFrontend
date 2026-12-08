@@ -102,6 +102,16 @@ a.alg-link.level-value:not(.disabled) {
   text-align: right;
 }
 
+.row-actions {
+  display: inline-flex;
+  gap: var(--alg-space-size-2, 0.25rem);
+
+  button {
+    min-width: functions.toRem(24);
+    min-height: functions.toRem(24);
+  }
+}
+
 .empty-message {
   margin: 0;
 }
