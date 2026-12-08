@@ -121,6 +121,43 @@ describe('Revoking a grant on the Group Access tab', () => {
     expect(buttons()[0]!.disabled).toBeFalse();
   });
 
+  it('names the visible title, an untitled item, and the grant chosen among several on one item', () => {
+    const visible = {
+      ...hiddenGrant,
+      item: { id: '10', type: 'Task', string: { title: 'Visible task', language_tag: 'en' } },
+    };
+    const sameItemOtherGrant = {
+      ...visible,
+      group: { id: '8', name: 'Other receiver' },
+      source_group: { ...source, id: '4', name: 'Other source' },
+    };
+    const untitled = {
+      ...hiddenGrant,
+      item: { id: '11', type: 'Task', string: { title: null, language_tag: 'en' } },
+      group: { id: '9', name: 'Descendant' },
+      source_group: { ...source, name: 'Descendant source' },
+    };
+    flushLists([ visible, sameItemOtherGrant ], [ untitled ]);
+    expect(buttons().length).toBe(3);
+
+    buttons()[1]!.click();
+    fixture.detectChanges();
+    expect(overlay.textContent).toContain('Visible task');
+    expect(overlay.textContent).toContain('Other receiver');
+    expect(overlay.textContent).toContain('Other source');
+    expect(overlay.textContent).not.toContain('given to Receiver by Source');
+    clickDialogButton('Cancel');
+
+    const untitledButton = buttons().find(button => button.getAttribute('aria-label')?.includes('Content (11)'));
+    expect(untitledButton).withContext('untitled item revoke').toBeDefined();
+    untitledButton!.click();
+    fixture.detectChanges();
+    expect(overlay.textContent).toContain('Content (11)');
+    expect(overlay.textContent).toContain('Descendant source');
+    clickDialogButton('Cancel');
+    http.expectNone(() => true);
+  });
+
   it('clears a help group explicitly and reloads both lists after a rejected update', () => {
     const helpGrant = { ...hiddenGrant, permissions: { ...hiddenGrant.permissions, can_request_help_to: '8' } };
     flushLists([ helpGrant ], []);
