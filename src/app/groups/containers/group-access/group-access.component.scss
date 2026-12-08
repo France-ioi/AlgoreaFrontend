@@ -1,17 +1,60 @@
-.item {
-  display: flex;
-  justify-content: space-between;
-  padding: 1rem 0;
-  border-bottom: 0.1rem solid var(--alg-border-color);
+@use 'src/assets/scss/functions';
 
-  &:last-child {
-    border-bottom: none;
+:host .alg-table-td {
+  // Padding and top alignment so a multi-line permissions cell does not sit on a single-line row height.
+  padding-top: functions.toRem(10);
+  padding-bottom: functions.toRem(10);
+  vertical-align: top;
+}
+
+:host .alg-table-v2 {
+  // Striping is per item group, not per grant row.
+  .alg-table-body-tr:nth-child(odd) {
+    background-color: transparent;
+  }
+
+  // Same stripe color as `.alg-table-body-tr:nth-child(odd)` in table-v2.scss.
+  .item-group:nth-of-type(odd) .alg-table-body-tr {
+    background-color: rgba(0, 0, 0, .04);
+  }
+
+  // Rounding assumes Content is the first column and the action cell is last.
+  // Later rows in a group start at "Given to"; do not round that left edge.
+  .item-group .alg-table-body-tr:not(:first-child) .alg-table-td:first-child {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  // Right-side rounding only on the first and last grant rows of a group.
+  .item-group .alg-table-body-tr:not(:only-child):first-child .alg-table-td:last-child {
+    border-bottom-right-radius: 0;
+  }
+
+  .item-group .alg-table-body-tr:not(:only-child):last-child .alg-table-td:last-child {
+    border-top-right-radius: 0;
+  }
+
+  .item-group .alg-table-body-tr:not(:first-child):not(:last-child) .alg-table-td:last-child {
+    border-radius: 0;
+  }
+
+  // Rowspan content cell spans the whole group: keep left rounding on both ends.
+  .item-group .alg-table-body-tr:not(:only-child) .content-td {
+    border-radius: functions.toRem(10) 0 0 functions.toRem(10);
+  }
+
+  .item-group .alg-table-body-tr:not(:first-child) .alg-table-td {
+    border-top: 1px solid rgba(0, 0, 0, .06);
   }
 }
 
-.icon {
-  margin-right: var(--alg-space-size-5);
-  color: var(--alg-primary-color);
+.content-td {
+  font-weight: 400;
+  text-align: left;
+}
+
+.intro {
+  margin: 0 0 var(--alg-space-size-5, 1rem);
 }
 
 .spinner {
@@ -20,7 +63,45 @@
   align-items: center;
 }
 
-.error {
+.permissions-col {
+  min-width: functions.toRem(240);
+}
+
+.permissions {
   margin: 0;
-  padding: var(--alg-space-size-5);
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: functions.toRem(2) 0;
+  }
+}
+
+.level {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--alg-space-size-3, 0.5rem);
+}
+
+.level-value,
+.given-by {
+  color: var(--alg-secondary-color, #666);
+  font-size: functions.toRem(12);
+}
+
+// Smaller font only; restore primary so the help target still reads as a link (beats `.level-value` color).
+a.alg-link.level-value:not(.disabled) {
+  font-size: functions.toRem(12);
+  color: var(--alg-primary-color);
+}
+
+.action-td {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.empty-message {
+  margin: 0;
 }
