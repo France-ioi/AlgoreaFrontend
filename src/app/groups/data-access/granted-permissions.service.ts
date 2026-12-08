@@ -7,12 +7,6 @@ import { inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { itemCorePermSchema, itemEntryTimePermSchema, itemSessionPermSchema } from 'src/app/items/models/item-permissions';
 
-const helpTargetSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  type: z.string(),
-});
-
 const grantedPermissionSchema = z.object({
   sourceGroup: z.object({
     id: z.string(),
@@ -37,7 +31,8 @@ const grantedPermissionSchema = z.object({
   permissions: itemCorePermSchema
     .and(itemSessionPermSchema)
     .and(itemEntryTimePermSchema)
-    .and(z.object({ canRequestHelpTo: helpTargetSchema.nullable() })),
+    // Group id of the helper group, or null. This view does not return the group's name.
+    .and(z.object({ canRequestHelpTo: z.string().nullable() })),
 });
 
 export type GrantedPermission = z.infer<typeof grantedPermissionSchema>;

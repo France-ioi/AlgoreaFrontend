@@ -73,6 +73,7 @@ describe('GroupAccessComponent', () => {
 
   const el = (): HTMLElement => fixture.nativeElement;
   const rows = (): HTMLElement[] => Array.from(el().querySelectorAll('[data-testid=grant-row]'));
+  const itemGroups = (): HTMLElement[] => Array.from(el().querySelectorAll('[data-testid=item-group]'));
   const lines = (row: HTMLElement): string[] =>
     Array.from(row.querySelectorAll('.permissions li')).map(li => li.textContent!.replace(/\s+/g, ' ').trim());
   const text = (e: Element): string => e.textContent!.replace(/\s+/g, ' ').trim();
@@ -202,12 +203,119 @@ describe('GroupAccessComponent', () => {
     expect(enter.querySelector('alg-progress-level')).toBeNull();
   });
 
-  it('shows the help target as a link', () => {
+  it('shows the help target as "group (id)" with the small-font class and primary link color', () => {
     setup();
-    flush([ grant({}, { can_request_help_to: { id: '8', name: 'Helpers', type: 'Team' } }) ], []);
+    flush([ grant({}, { can_request_help_to: '8' }) ], []);
     const link = rows()[0]!.querySelector('[data-testid=help-target]')!;
-    expect(lines(rows()[0]!)).toEqual([ 'Can request help: Helpers' ]);
+    expect(lines(rows()[0]!)).toEqual([ 'Can request help: group (8)' ]);
+    expect(text(link)).toBe('group (8)');
     expect(link.getAttribute('href')).toContain('8');
+    expect(link.classList.contains('level-value')).toBeTrue();
+    expect(link.classList.contains('alg-link')).toBeTrue();
+  });
+
+  describe('item grouping', () => {
+    const manageable = { id: '3', name: 'Manageable', current_user_can_grant_group_access: true };
+    const contentCell = (group: HTMLElement): HTMLElement => group.querySelector('.content-td')!;
+
+    it('shows the title once with rowspan and a pencil per grant when two grants share an item', () => {
+      setup();
+      flush([
+        grant({ source_group: manageable, group: { id: '1', name: 'A' } }),
+        grant({
+          source_group: manageable,
+          group: { id: '2', name: 'B' },
+          item: { id: '10', type: 'Chapter', requires_explicit_entry: false, string: { title: 'Title', language_tag: 'en' } },
+        }),
+      ], []);
+      expect(itemGroups().length).toBe(1);
+      expect(rows().length).toBe(2);
+      const cell = contentCell(itemGroups()[0]!);
+      expect(cell.tagName).toBe('TH');
+      expect(cell.getAttribute('scope')).toBe('rowgroup');
+      expect(itemGroups()[0]!.querySelectorAll('.content-td').length).toBe(1);
+      expect(cell.getAttribute('rowspan')).toBe('2');
+      expect(text(cell)).toContain('Title');
+      expect(el().querySelectorAll('[data-testid=edit-grant]').length).toBe(2);
+      expect(text(rows()[0]!.querySelector('[data-testid=receiver]')!)).toBe('A');
+      expect(text(rows()[1]!.querySelector('[data-testid=receiver]')!)).toBe('B');
+    });
+
+    it('keeps different items in separate groups', () => {
+      setup();
+      flush([
+        grant({ item: { id: '10', type: 'Chapter', requires_explicit_entry: false, string: { title: 'First', language_tag: 'en' } } }),
+        grant({ item: { id: '20', type: 'Task', requires_explicit_entry: false, string: { title: 'Second', language_tag: 'en' } } }),
+      ], []);
+      expect(itemGroups().length).toBe(2);
+      expect(rows().length).toBe(2);
+      expect(contentCell(itemGroups()[0]!).getAttribute('rowspan')).toBe('1');
+      expect(text(itemGroups()[0]!)).toContain('First');
+      expect(text(itemGroups()[1]!)).toContain('Second');
+    });
+
+    it('preserves first-seen item order when the same item reappears later', () => {
+      setup();
+      flush([
+        grant({ item: { id: '10', type: 'Chapter', requires_explicit_entry: false, string: { title: 'Alpha', language_tag: 'en' } } }),
+        grant({ item: { id: '20', type: 'Task', requires_explicit_entry: false, string: { title: 'Beta', language_tag: 'en' } } }),
+        grant({
+          group: { id: '2', name: 'Other' },
+          item: { id: '10', type: 'Chapter', requires_explicit_entry: false, string: { title: 'Alpha', language_tag: 'en' } },
+        }),
+      ], []);
+      expect(itemGroups().length).toBe(2);
+      expect(text(contentCell(itemGroups()[0]!))).toContain('Alpha');
+      expect(contentCell(itemGroups()[0]!).getAttribute('rowspan')).toBe('2');
+      expect(text(contentCell(itemGroups()[1]!))).toContain('Beta');
+      expect(contentCell(itemGroups()[1]!).getAttribute('rowspan')).toBe('1');
+      expect(itemGroups()[1]!.querySelectorAll('[data-testid=grant-row]').length).toBe(1);
+      expect(text(rows()[0]!.querySelector('[data-testid=receiver]')!)).toBe('Receiver');
+      expect(text(rows()[1]!.querySelector('[data-testid=receiver]')!)).toBe('Other');
+      expect(text(rows()[2]!.querySelector('[data-testid=receiver]')!)).toBe('Receiver');
+    });
+
+    it('shows a hidden item once with rowspan across multiple grants', () => {
+      setup();
+      flush([
+        grant({ item: { id: '99', type: 'Task' }, group: { id: '1', name: 'A' } }),
+        grant({ item: { id: '99', type: 'Task' }, group: { id: '2', name: 'B' } }),
+      ], []);
+      expect(itemGroups().length).toBe(1);
+      const cell = contentCell(itemGroups()[0]!);
+      expect(cell.getAttribute('rowspan')).toBe('2');
+      expect(itemGroups()[0]!.querySelectorAll('[data-testid=hidden-item]').length).toBe(1);
+      expect(text(cell)).toContain('Content that you cannot view (99)');
+    });
+  });
+
+  describe('Can enter small-font class', () => {
+    const enterValue = (from: string, until: string): HTMLElement => {
+      setup();
+      flush([ grant({}, { can_enter_from: from, can_enter_until: until }) ], []);
+      const enter = Array.from(rows()[0]!.querySelectorAll('.permissions li'))
+        .find(li => li.textContent!.includes('Can enter'))!;
+      return enter.querySelector('.level-value') as HTMLElement;
+    };
+
+    it('wraps Always in level-value and keeps the label normal', () => {
+      const always = enterValue(iso(-1), '9999-12-31T23:59:59Z');
+      expect(always.textContent!.trim()).toBe('Always');
+      expect(always.closest('li')!.querySelector('span:not(.level-value)')!.textContent).toContain('Can enter');
+    });
+
+    it('wraps From … in level-value', () => {
+      const from = enterValue(iso(2), '2099-12-30T23:59:00Z');
+      expect(from.classList.contains('level-value')).toBeTrue();
+      expect(text(from)).toMatch(/^From /);
+      expect(text(from)).not.toContain('until');
+    });
+
+    it('wraps From … until … in level-value', () => {
+      const bounded = enterValue(iso(-1), iso(3));
+      expect(bounded.classList.contains('level-value')).toBeTrue();
+      expect(text(bounded)).toMatch(/^From .+ until .+$/);
+    });
   });
 
   it('shows one section when the other fails and retries only the failed one', () => {

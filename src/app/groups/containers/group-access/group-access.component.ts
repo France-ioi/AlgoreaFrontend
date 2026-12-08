@@ -32,7 +32,7 @@ import { ItemViewPerm } from 'src/app/items/models/item-view-permission';
 import { ItemGrantViewPerm } from 'src/app/items/models/item-grant-view-permission';
 import { ItemWatchPerm } from 'src/app/items/models/item-watch-permission';
 import { ItemEditPerm } from 'src/app/items/models/item-edit-permission';
-import { GrantRow, toGrantRow } from './group-access-row';
+import { GrantItemGroup, GrantRow, groupByItem, toGrantRow } from './group-access-row';
 
 /** Giver permissions for content the current user cannot view: the editor then offers only what validation allows. */
 const noGiverPermissions: ItemCorePerm = {
@@ -93,11 +93,11 @@ export class GroupAccessComponent {
     });
   }
 
-  private sectionState(descendants: 0 | 1, retry$: Observable<void>): Observable<FetchState<GrantRow[]>> {
+  private sectionState(descendants: 0 | 1, retry$: Observable<void>): Observable<FetchState<GrantItemGroup[]>> {
     return this.group$.pipe(
       switchMap(group => this.grantedPermissionsService.get(group.id, descendants)),
       // the clock is read once per load so that the entry lines match the time the rows are shown
-      map(grants => grants.map(grant => toGrantRow(grant, new Date()))),
+      map(grants => groupByItem(grants.map(grant => toGrantRow(grant, new Date())))),
       mapToFetchState({ resetter: merge(this.reloadAll$, retry$) }),
     );
   }
@@ -146,6 +146,10 @@ export class GroupAccessComponent {
     const { item, group } = row.grant;
     const title = item.string ? item.string.title ?? '' : $localize`Content that you cannot view (${item.id})`;
     return $localize`Edit grant on ${title} given to ${group.name}`;
+  }
+
+  protected trackItemGroup(group: GrantItemGroup): string {
+    return group.itemId;
   }
 
   protected trackGrant(row: GrantRow): string {

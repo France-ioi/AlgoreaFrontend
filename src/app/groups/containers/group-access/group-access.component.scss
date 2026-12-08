@@ -7,6 +7,52 @@
   vertical-align: top;
 }
 
+:host .alg-table-v2 {
+  // Striping is per item group, not per grant row.
+  .alg-table-body-tr:nth-child(odd) {
+    background-color: transparent;
+  }
+
+  // Same stripe color as `.alg-table-body-tr:nth-child(odd)` in table-v2.scss.
+  .item-group:nth-of-type(odd) .alg-table-body-tr {
+    background-color: rgba(0, 0, 0, .04);
+  }
+
+  // Rounding assumes Content is the first column and the action cell is last.
+  // Later rows in a group start at "Given to"; do not round that left edge.
+  .item-group .alg-table-body-tr:not(:first-child) .alg-table-td:first-child {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  // Right-side rounding only on the first and last grant rows of a group.
+  .item-group .alg-table-body-tr:not(:only-child):first-child .alg-table-td:last-child {
+    border-bottom-right-radius: 0;
+  }
+
+  .item-group .alg-table-body-tr:not(:only-child):last-child .alg-table-td:last-child {
+    border-top-right-radius: 0;
+  }
+
+  .item-group .alg-table-body-tr:not(:first-child):not(:last-child) .alg-table-td:last-child {
+    border-radius: 0;
+  }
+
+  // Rowspan content cell spans the whole group: keep left rounding on both ends.
+  .item-group .alg-table-body-tr:not(:only-child) .content-td {
+    border-radius: functions.toRem(10) 0 0 functions.toRem(10);
+  }
+
+  .item-group .alg-table-body-tr:not(:first-child) .alg-table-td {
+    border-top: 1px solid rgba(0, 0, 0, .06);
+  }
+}
+
+.content-td {
+  font-weight: 400;
+  text-align: left;
+}
+
 .intro {
   margin: 0 0 var(--alg-space-size-5, 1rem);
 }
@@ -42,6 +88,12 @@
 .given-by {
   color: var(--alg-secondary-color, #666);
   font-size: functions.toRem(12);
+}
+
+// Smaller font only; restore primary so the help target still reads as a link (beats `.level-value` color).
+a.alg-link.level-value:not(.disabled) {
+  font-size: functions.toRem(12);
+  color: var(--alg-primary-color);
 }
 
 .action-td {

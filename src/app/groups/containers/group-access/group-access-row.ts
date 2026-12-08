@@ -24,6 +24,31 @@ export interface GrantRow {
   isOwner: boolean,
 }
 
+/** Grants that share an item, for a single Content cell with rowspan. */
+export interface GrantItemGroup {
+  itemId: string,
+  title: GrantRow['title'],
+  rows: GrantRow[],
+}
+
+/**
+ * Merges all grants that share an `item.id` into one group.
+ * Group order follows first-seen item ids; within a group, row order matches the input (API order).
+ */
+export function groupByItem(rows: GrantRow[]): GrantItemGroup[] {
+  const byItemId = new Map<string, GrantItemGroup>();
+  for (const row of rows) {
+    const itemId = row.grant.item.id;
+    const existing = byItemId.get(itemId);
+    if (existing) {
+      existing.rows.push(row);
+    } else {
+      byItemId.set(itemId, { itemId, title: row.title, rows: [ row ] });
+    }
+  }
+  return [ ...byItemId.values() ];
+}
+
 type LevelKey = 'canView' | 'canGrantView' | 'canWatch' | 'canEdit';
 const levelKeys: LevelKey[] = [ 'canView', 'canGrantView', 'canWatch', 'canEdit' ];
 

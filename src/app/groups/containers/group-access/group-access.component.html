@@ -51,100 +51,117 @@
                   <th class="alg-table-th action-td"></th>
                 </tr>
               </thead>
-              <tbody>
-                @for (row of state.data; track trackGrant(row)) {
-                  <tr class="alg-table-body-tr" data-testid="grant-row">
-                    <td class="alg-table-td">
-                      @if (row.title === undefined) {
-                        <em data-testid="hidden-item">
-                          <ng-container i18n>Content that you cannot view</ng-container>
-                        </em> ({{ row.grant.item.id }})
-                      } @else {
-                        <span
-                          [algShowOverlay]="overlay"
-                          (overlayOpenEvent)="overlayItemId.set(row.grant.item.id)"
-                          (overlayCloseEvent)="overlayItemId.set(undefined)"
-                          #trigger="algShowOverlay"
+              @for (itemGroup of state.data; track trackItemGroup(itemGroup)) {
+                <tbody class="item-group" data-testid="item-group">
+                  @for (row of itemGroup.rows; track trackGrant(row); let first = $first) {
+                    <tr class="alg-table-body-tr" data-testid="grant-row">
+                      @if (first) {
+                        <th
+                          scope="rowgroup"
+                          class="alg-table-td content-td"
+                          [attr.rowspan]="itemGroup.rows.length"
                         >
-                          <a class="alg-link" [routerLink]="row.grant.item | itemRoute | url" algShowOverlayHoverTarget>{{ row.title }}</a>
-                        </span>
-                        <ng-template #overlay>
-                          <alg-path-suggestion [itemId]="overlayItemId()" (resize)="trigger.updatePosition()" />
-                        </ng-template>
+                          @if (itemGroup.title === undefined) {
+                            <em data-testid="hidden-item">
+                              <ng-container i18n>Content that you cannot view</ng-container>
+                            </em> ({{ itemGroup.itemId }})
+                          } @else {
+                            <span
+                              [algShowOverlay]="overlay"
+                              (overlayOpenEvent)="overlayItemId.set(itemGroup.itemId)"
+                              (overlayCloseEvent)="overlayItemId.set(undefined)"
+                              #trigger="algShowOverlay"
+                            >
+                              <a
+                                class="alg-link"
+                                [routerLink]="row.grant.item | itemRoute | url"
+                                algShowOverlayHoverTarget
+                              >{{ itemGroup.title }}</a>
+                            </span>
+                            <ng-template #overlay>
+                              <alg-path-suggestion [itemId]="overlayItemId()" (resize)="trigger.updatePosition()" />
+                            </ng-template>
+                          }
+                        </th>
                       }
-                    </td>
-                    <td class="alg-table-td">
-                      <a
-                        class="alg-link"
-                        data-testid="receiver"
-                        [routerLink]="{ id: row.grant.group.id, isUser: false } | groupLink"
-                      >{{ row.grant.group.name }}</a>
-                      @if (row.givenBy; as givenBy) {
-                        <div class="given-by" data-testid="given-by">
-                          <ng-container i18n>given by</ng-container>{{ ' ' }}
-                          <a class="alg-link" [routerLink]="{ id: givenBy.id, isUser: false } | groupLink">{{ givenBy.name }}</a>
-                        </div>
-                      }
-                    </td>
-                    <td class="alg-table-td permissions-col">
-                      <ul class="permissions">
-                        @if (row.entry; as entry) {
-                          <li>
-                            <span i18n>Can enter</span>:
-                            @if (entry.kind === 'always') {
-                              <ng-container i18n>Always</ng-container>
-                            } @else if (entry.kind === 'from') {
-                              <ng-container i18n>
-                                From {{ entry.from | date: 'dd/MM/yyyy HH:mm' }} ({{ entry.from | timeZoneName }})
-                              </ng-container>
-                            } @else {
-                              <ng-container i18n>
-                                From {{ entry.from | date: 'dd/MM/yyyy HH:mm' }} ({{ entry.from | timeZoneName }})
-                                until {{ entry.until | date: 'dd/MM/yyyy HH:mm' }} ({{ entry.until | timeZoneName }})
-                              </ng-container>
-                            }
-                          </li>
+                      <td class="alg-table-td">
+                        <a
+                          class="alg-link"
+                          data-testid="receiver"
+                          [routerLink]="{ id: row.grant.group.id, isUser: false } | groupLink"
+                        >{{ row.grant.group.name }}</a>
+                        @if (row.givenBy; as givenBy) {
+                          <div class="given-by" data-testid="given-by">
+                            <ng-container i18n>given by</ng-container>{{ ' ' }}
+                            <a class="alg-link" [routerLink]="{ id: givenBy.id, isUser: false } | groupLink">{{ givenBy.name }}</a>
+                          </div>
                         }
-                        @for (level of row.levels; track level.label) {
-                          <li class="level">
-                            <span>{{ level.label }}: <span class="level-value">{{ level.value }}</span></span>
-                            <alg-progress-level aria-hidden="true" [valuesLength]="level.levelCount" [value]="level.level" />
-                          </li>
+                      </td>
+                      <td class="alg-table-td permissions-col">
+                        <ul class="permissions">
+                          @if (row.entry; as entry) {
+                            <li>
+                              <span i18n>Can enter</span>:
+                              @if (entry.kind === 'always') {
+                                <span class="level-value" i18n>Always</span>
+                              } @else if (entry.kind === 'from') {
+                                <span class="level-value" i18n>
+                                  From {{ entry.from | date: 'dd/MM/yyyy HH:mm' }} ({{ entry.from | timeZoneName }})
+                                </span>
+                              } @else {
+                                <span class="level-value" i18n>
+                                  From {{ entry.from | date: 'dd/MM/yyyy HH:mm' }} ({{ entry.from | timeZoneName }})
+                                  until {{ entry.until | date: 'dd/MM/yyyy HH:mm' }} ({{ entry.until | timeZoneName }})
+                                </span>
+                              }
+                            </li>
+                          }
+                          @for (level of row.levels; track level.label) {
+                            <li class="level">
+                              <span>{{ level.label }}: <span class="level-value">{{ level.value }}</span></span>
+                              <alg-progress-level aria-hidden="true" [valuesLength]="level.levelCount" [value]="level.level" />
+                            </li>
+                          }
+                          @if (row.canAttachOfficialSessions) {
+                            <li i18n>Can attach official sessions</li>
+                          }
+                          @if (row.isOwner) {
+                            <li i18n>Is owner</li>
+                          }
+                          @if (row.grant.permissions.canRequestHelpTo; as helpGroupId) {
+                            <li>
+                              <ng-container i18n>Can request help</ng-container>:
+                              <a
+                                class="alg-link level-value"
+                                data-testid="help-target"
+                                [routerLink]="{ id: helpGroupId, isUser: false } | groupLink"
+                                i18n
+                              >group ({{ helpGroupId }})</a>
+                            </li>
+                          }
+                        </ul>
+                      </td>
+                      <td class="alg-table-td action-td">
+                        @if (row.grant.sourceGroup.currentUserCanGrantGroupAccess) {
+                          <button
+                            alg-button-icon
+                            type="button"
+                            icon="ph ph-pencil-simple"
+                            class="size-xs"
+                            data-testid="edit-grant"
+                            i18n-algTooltip
+                            algTooltip="Edit"
+                            tooltipPosition="left"
+                            tooltipStyleClass="secondary"
+                            [attr.aria-label]="editLabel(row)"
+                            (click)="edit(row)"
+                          ></button>
                         }
-                        @if (row.canAttachOfficialSessions) {
-                          <li i18n>Can attach official sessions</li>
-                        }
-                        @if (row.isOwner) {
-                          <li i18n>Is owner</li>
-                        }
-                        @if (row.grant.permissions.canRequestHelpTo; as helpTarget) {
-                          <li>
-                            <ng-container i18n>Can request help</ng-container>:
-                            <a class="alg-link" data-testid="help-target" [routerLink]="helpTarget | groupLink">{{ helpTarget.name }}</a>
-                          </li>
-                        }
-                      </ul>
-                    </td>
-                    <td class="alg-table-td action-td">
-                      @if (row.grant.sourceGroup.currentUserCanGrantGroupAccess) {
-                        <button
-                          alg-button-icon
-                          type="button"
-                          icon="ph ph-pencil-simple"
-                          class="size-xs"
-                          data-testid="edit-grant"
-                          i18n-algTooltip
-                          algTooltip="Edit"
-                          tooltipPosition="left"
-                          tooltipStyleClass="secondary"
-                          [attr.aria-label]="editLabel(row)"
-                          (click)="edit(row)"
-                        ></button>
-                      }
-                    </td>
-                  </tr>
-                }
-              </tbody>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              }
             </table>
           </div>
         </div>
