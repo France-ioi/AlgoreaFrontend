@@ -95,3 +95,37 @@ _Avoid_: current answer, history element, saved answer
 **Saved answer**:
 A platform copy of a previous current answer, kept so that work in progress is not lost when another answer is loaded.
 _Avoid_: submission, history element, checkpoint
+
+## Groups and grants
+
+**Grant**:
+A membership permission stored on one item for one receiver group, given from one source group. Grants on the same item stack.
+_Avoid_: permission, access
+
+**Source group**:
+The group from which a grant was given.
+_Avoid_: giver
+
+**Receiver group**:
+The group a grant was given to.
+_Avoid_: target group
+
+**Permission**:
+One right on a grant, such as view, grant view, watch, edit, owner, official sessions, or an entry window.
+_Avoid_: grant
+
+**Group access**:
+A manager's right to give and revoke grants for a group.
+_Avoid_: can grant view, permission
+
+**Ancestor group**:
+A group above this group in the group hierarchy.
+_Avoid_: parent item
+
+**Descendant group**:
+A group below this group in the group hierarchy. A descendant group may be a user.
+_Avoid_: sub-group
+
+**Sub-group**:
+A direct child group of this group.
+_Avoid_: descendant group
