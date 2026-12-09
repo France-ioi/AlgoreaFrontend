@@ -3,15 +3,41 @@
 
 :host {
   display: block;
+  margin-block-start: var(--alg-space-size-5, 1rem);
 }
 
-.search-label {
-  display: block;
-  margin-bottom: functions.toRem(8);
+.search-field {
+  position: relative;
 }
 
 .search-input {
   @include input.input-base;
+
+  &.has-clear-button {
+    padding-inline-end: functions.toRem(40);
+  }
+
+  &::placeholder {
+    color: var(--alg-secondary-color, #616f82);
+    opacity: 1;
+  }
+
+  // Use one clear button in every browser, including those with a native search cancel control.
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+
+.clear-search {
+  position: absolute;
+  inset-block-start: functions.toRem(4);
+  inset-inline-end: functions.toRem(4);
+  width: functions.toRem(32);
+  height: functions.toRem(32);
+
+  &:focus-visible {
+    outline: functions.toRem(2) solid var(--alg-primary-color, #0f61ff);
+  }
 }
 
 .search-status {

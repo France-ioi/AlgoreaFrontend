@@ -1,11 +1,12 @@
 import { Component, DestroyRef, inject, output, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Observable, of, timer } from 'rxjs';
 import { catchError, map, startWith, switchMap } from 'rxjs/operators';
 import { ItemFound, SearchItemService } from 'src/app/data-access/search-item.service';
 import { allowsGrantingView } from 'src/app/items/models/item-grant-view-permission';
 import { ItemType } from 'src/app/items/models/item-type';
+import { ButtonIconComponent } from 'src/app/ui-components/button-icon/button-icon.component';
 import { ButtonComponent } from 'src/app/ui-components/button/button.component';
 import { LoadingComponent } from 'src/app/ui-components/loading/loading.component';
 
@@ -33,6 +34,7 @@ type SearchView = { status: 'idle' | 'loading' | 'error' } | ReadySearch;
     ReactiveFormsModule,
     LoadingComponent,
     ButtonComponent,
+    ButtonIconComponent,
   ],
 })
 export class GroupAccessContentPickerComponent {
@@ -42,6 +44,7 @@ export class GroupAccessContentPickerComponent {
   readonly itemSelected = output<ItemFound<ItemType>>();
 
   protected readonly query = new FormControl('', { nonNullable: true });
+  protected readonly queryValue = toSignal(this.query.valueChanges, { initialValue: this.query.value });
   protected readonly view = signal<SearchView>({ status: 'idle' });
 
   constructor() {
@@ -52,7 +55,7 @@ export class GroupAccessContentPickerComponent {
     ).subscribe(view => this.view.set(view));
   }
 
-  /** Drops the query and any results. Called after a grant is saved. */
+  /** Drops the query and results without moving focus when called after a save. */
   clear(): void {
     this.query.setValue('');
   }

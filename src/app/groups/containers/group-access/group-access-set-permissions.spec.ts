@@ -225,18 +225,20 @@ describe('Setting permissions from the Group Access tab', () => {
     fixture.detectChanges();
   }
 
-  it('places the picker after the whole-group grants and hides it without group access', () => {
+  it('places the picker after the whole-group grants without a separate subsection', () => {
     flushLists([], []);
     const visible = text();
-    expect(visible.indexOf('Given to the whole group')).toBeLessThan(visible.indexOf('Add access to other content'));
-    expect(visible.indexOf('Add access to other content')).toBeLessThan(
-      visible.indexOf('Given to specific descendants of this group'),
-    );
+    const [ whole, descendants ] = root().querySelectorAll('h2');
+    expect(whole?.textContent).toContain('Given to the whole group');
+    expect(descendants?.textContent).toContain('Given to specific descendants of this group');
+    expect(whole!.compareDocumentPosition(searchInput())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(searchInput().compareDocumentPosition(descendants!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(root().querySelector('h3')).toBeNull();
+    expect(visible).not.toContain('Search for content');
     expect(visible).toContain('No grants.');
     expect(visible).not.toContain('Select the type of content to create');
-    const label = root().querySelector('label[for=group-access-content-search]');
-    expect(label?.textContent).toContain('Search for content');
-    expect(searchInput().id).toBe('group-access-content-search');
+    expect(searchInput().placeholder).toBe('Search for existing content to set group permissions');
+    expect(searchInput().getAttribute('aria-label')).toBe(searchInput().placeholder);
     expect(root().querySelectorAll('input').length).toBe(1);
   });
 
