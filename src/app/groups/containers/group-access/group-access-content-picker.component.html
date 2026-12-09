@@ -1,0 +1,59 @@
+<section class="picker">
+  <h3 class="alg-h3 alg-text-normal alg-base-title-space" i18n>Add access to other content</h3>
+  <label class="search-label" for="group-access-content-search" i18n>Search for content</label>
+  <input
+    id="group-access-content-search"
+    class="search-input"
+    type="search"
+    data-testid="content-search"
+    autocomplete="off"
+    [formControl]="query"
+    i18n-placeholder
+    placeholder="Search for existing content"
+  />
+
+  @let search = view();
+  <div class="search-feedback" aria-live="polite">
+    @if (search.status === 'loading') {
+      <div class="search-status" data-testid="search-loading" role="status">
+        <alg-loading size="medium" />
+        <span class="visually-hidden" i18n>Searching</span>
+      </div>
+    }
+    @if (search.status === 'error') {
+      <p class="search-message" data-testid="search-error" role="alert" i18n>
+        An error occurred while searching. If the problem persists, please contact us.
+      </p>
+    }
+    @if (search.status === 'ready') {
+      @if (search.items.length === 0 && !search.truncated) {
+        <p class="search-message" data-testid="search-empty" i18n>
+          No content you can set permissions on matches this title.
+        </p>
+      }
+      @if (search.items.length > 0) {
+        <ul class="results">
+          @for (item of search.items; track item.id) {
+            <li class="result" data-testid="content-search-result">
+              <span class="result-type">{{ item.type }}</span>
+              <span class="result-title">{{ item.title }}</span>
+              <button
+                alg-button
+                type="button"
+                data-testid="set-permissions"
+                [attr.aria-label]="setPermissionsLabel(item)"
+                (click)="choose(item)"
+                i18n
+              >Set permissions</button>
+            </li>
+          }
+        </ul>
+      }
+      @if (search.truncated) {
+        <p class="search-message" data-testid="search-truncated" i18n>
+          More content matches this title than can be shown. Make your search more specific.
+        </p>
+      }
+    }
+  </div>
+</section>

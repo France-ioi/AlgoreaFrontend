@@ -1,0 +1,69 @@
+@use 'src/assets/scss/functions';
+@use 'src/assets/scss/components/input-base' as input;
+
+:host {
+  display: block;
+}
+
+.search-label {
+  display: block;
+  margin-bottom: functions.toRem(8);
+}
+
+.search-input {
+  @include input.input-base;
+}
+
+.search-status {
+  display: flex;
+  justify-content: center;
+  margin-top: functions.toRem(16);
+}
+
+.search-message {
+  margin: functions.toRem(16) 0 0;
+  color: var(--alg-secondary-color, #666);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: functions.toRem(-1);
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  margin: functions.toRem(16) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.result {
+  display: flex;
+  align-items: center;
+  gap: var(--alg-space-size-4, 0.75rem);
+  padding: functions.toRem(8) 0;
+  border-bottom: functions.toRem(1) solid var(--alg-border-color, #d9d9d9);
+}
+
+.result-type {
+  flex: 0 0 auto;
+  color: var(--alg-secondary-color, #666);
+}
+
+.result-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.result button {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
