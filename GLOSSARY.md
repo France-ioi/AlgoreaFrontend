@@ -102,6 +102,10 @@ _Avoid_: submission, history element, checkpoint
 A membership permission stored on one item for one receiver group, given from one source group. Grants on the same item stack.
 _Avoid_: permission, access
 
+**Grant revocation**:
+Removal of all permissions given by one grant. Permissions from other grants are unaffected.
+_Avoid_: delete permission, remove all access
+
 **Source group**:
 The group from which a grant was given.
 _Avoid_: giver

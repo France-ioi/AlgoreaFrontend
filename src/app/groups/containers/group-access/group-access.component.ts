@@ -3,11 +3,16 @@ import { Dialog } from '@angular/cdk/dialog';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { AsyncPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { merge, Observable, Subject } from 'rxjs';
+import { finalize, merge, Observable, Subject } from 'rxjs';
 import { filter, map, switchMap } from 'rxjs/operators';
 import { Group } from '../../models/group';
 import { GetItemByIdService } from 'src/app/data-access/get-item-by-id.service';
+import { GroupPermissionsService } from 'src/app/data-access/group-permissions.service';
 import { GrantedPermission, GrantedPermissionsService } from '../../data-access/granted-permissions.service';
+import { ActionFeedbackService } from 'src/app/services/action-feedback.service';
+import { ConfirmationModalService } from 'src/app/services/confirmation-modal.service';
+import { CurrentContentService } from 'src/app/services/current-content.service';
+import { backendInfiniteDateString } from 'src/app/utils/date';
 import { FetchState } from 'src/app/utils/state';
 import { mapToFetchState } from 'src/app/utils/operators/state';
 import { rawGroupRoute } from 'src/app/models/routing/group-route';
@@ -34,8 +39,7 @@ import { ItemWatchPerm } from 'src/app/items/models/item-watch-permission';
 import { ItemEditPerm } from 'src/app/items/models/item-edit-permission';
 import { GrantItemGroup, GrantRow, groupByItem, toGrantRow } from './group-access-row';
 
-/** Giver permissions for content the current user cannot view: the editor then offers only what validation allows. */
-const noGiverPermissions: ItemCorePerm = {
+const minimumCorePermissions: ItemCorePerm = {
   canView: ItemViewPerm.None,
   canGrantView: ItemGrantViewPerm.None,
   canWatch: ItemWatchPerm.None,
@@ -69,7 +73,11 @@ const noGiverPermissions: ItemCorePerm = {
 export class GroupAccessComponent {
   private getItemByIdService = inject(GetItemByIdService);
   private grantedPermissionsService = inject(GrantedPermissionsService);
+  private groupPermissionsService = inject(GroupPermissionsService);
   private dialogService = inject(Dialog);
+  private confirmationModalService = inject(ConfirmationModalService);
+  private actionFeedbackService = inject(ActionFeedbackService);
+  private currentContentService = inject(CurrentContentService);
   private destroyRef = inject(DestroyRef);
 
   group = input.required<Group>();
@@ -84,6 +92,7 @@ export class GroupAccessComponent {
 
   protected readonly overlayItemId = signal<string | undefined>(undefined);
   protected readonly editError = signal(false);
+  protected readonly revoking = signal(false);
 
   constructor() {
     this.destroyRef.onDestroy(() => {
@@ -110,8 +119,8 @@ export class GroupAccessComponent {
     this.editError.set(false);
     const { item } = row.grant;
     if (item.string === undefined) {
-      // hidden item: nothing to load, and the editor must show Can enter whatever the item requires
-      this.openEditor(row, noGiverPermissions, true);
+      // No giver permissions to load; validation limits the editor, but it must always show Can enter.
+      this.openEditor(row, minimumCorePermissions, true);
       return;
     }
     this.getItemByIdService.get(item.id).pipe(
@@ -146,6 +155,56 @@ export class GroupAccessComponent {
     const { item, group } = row.grant;
     const title = item.string ? item.string.title ?? '' : $localize`Content that you cannot view (${item.id})`;
     return $localize`Edit grant on ${title} given to ${group.name}`;
+  }
+
+  protected revoke(row: GrantRow): void {
+    if (this.revoking()) return;
+
+    const { item, group, sourceGroup, permissions } = row.grant;
+    const title = this.revokeItemTitle(item);
+    const confirmTitle = $localize`Revoke grant`;
+    this.confirmationModalService.open({
+      title: confirmTitle,
+      message: $localize`Are you sure you want to revoke the grant on ${title} given to ${group.name} by ${sourceGroup.name}?`,
+      acceptButtonCaption: confirmTitle,
+      acceptButtonStyleClass: 'danger',
+      rejectButtonCaption: $localize`Cancel`,
+    }, { ariaLabel: confirmTitle }).pipe(
+      filter(confirmed => confirmed === true),
+      switchMap(() => {
+        this.revoking.set(true);
+        return this.groupPermissionsService.updatePermissions(sourceGroup.id, group.id, item.id, {
+          ...minimumCorePermissions,
+          canMakeSessionOfficial: false,
+          // A far-future start disables entry; extending the end can require additional rights.
+          canEnterFrom: new Date(backendInfiniteDateString),
+          ...(permissions.canRequestHelpTo !== null ? { canRequestHelpTo: null } : {}),
+        });
+      }),
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.revoking.set(false)),
+    ).subscribe({
+      next: () => {
+        this.actionFeedbackService.success($localize`Grant successfully revoked.`);
+        this.currentContentService.forceNavMenuReload();
+        this.reloadAll$.next();
+      },
+      error: () => {
+        this.actionFeedbackService.error($localize`The grant could not be revoked.`);
+        this.reloadAll$.next();
+      },
+    });
+  }
+
+  protected revokeLabel(row: GrantRow): string {
+    const { item, group, sourceGroup } = row.grant;
+    const title = this.revokeItemTitle(item);
+    return $localize`Revoke grant on ${title} given to ${group.name} by ${sourceGroup.name}`;
+  }
+
+  private revokeItemTitle(item: GrantedPermission['item']): string {
+    if (!item.string) return $localize`Content that you cannot view (${item.id})`;
+    return item.string.title || $localize`Content (${item.id})`;
   }
 
   protected trackItemGroup(group: GrantItemGroup): string {

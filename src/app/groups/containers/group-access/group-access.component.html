@@ -150,19 +150,36 @@
                       </td>
                       <td class="alg-table-td action-td">
                         @if (row.grant.sourceGroup.currentUserCanGrantGroupAccess) {
-                          <button
-                            alg-button-icon
-                            type="button"
-                            icon="ph ph-pencil-simple"
-                            class="size-xs"
-                            data-testid="edit-grant"
-                            i18n-algTooltip
-                            algTooltip="Edit"
-                            tooltipPosition="left"
-                            tooltipStyleClass="secondary"
-                            [attr.aria-label]="editLabel(row)"
-                            (click)="edit(row)"
-                          ></button>
+                          <div class="row-actions">
+                            <button
+                              alg-button-icon
+                              type="button"
+                              icon="ph ph-pencil-simple"
+                              class="size-xs"
+                              data-testid="edit-grant"
+                              i18n-algTooltip
+                              algTooltip="Edit"
+                              tooltipPosition="left"
+                              tooltipStyleClass="secondary"
+                              [attr.aria-label]="editLabel(row)"
+                              [disabled]="revoking()"
+                              (click)="edit(row)"
+                            ></button>
+                            <button
+                              alg-button-icon
+                              type="button"
+                              icon="ph ph-trash"
+                              class="size-xs danger"
+                              data-testid="revoke-grant"
+                              i18n-algTooltip
+                              algTooltip="Revoke grant"
+                              tooltipPosition="left"
+                              tooltipStyleClass="secondary"
+                              [attr.aria-label]="revokeLabel(row)"
+                              [disabled]="revoking()"
+                              (click)="revoke(row)"
+                            ></button>
+                          </div>
                         }
                       </td>
                     </tr>
