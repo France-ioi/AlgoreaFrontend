@@ -4,7 +4,7 @@ import { apiUrl } from '../helpers/e2e_http';
 
 const groupId = '8248811194835349084';
 const groupAccessUrl = `/groups/by-id/${groupId}/access`;
-const searchLabel = 'Search for existing content to set group permissions';
+const searchLabel = 'Search for existing content to set new group permissions';
 
 test('clears the group access search using the keyboard', async ({ page }) => {
   await initAsTesterUser(page);

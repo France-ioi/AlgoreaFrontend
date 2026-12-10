@@ -237,7 +237,7 @@ describe('Setting permissions from the Group Access tab', () => {
     expect(visible).not.toContain('Search for content');
     expect(visible).toContain('No grants.');
     expect(visible).not.toContain('Select the type of content to create');
-    expect(searchInput().placeholder).toBe('Search for existing content to set group permissions');
+    expect(searchInput().placeholder).toBe('Search for existing content to set new group permissions');
     expect(searchInput().getAttribute('aria-label')).toBe(searchInput().placeholder);
     expect(root().querySelectorAll('input').length).toBe(1);
   });
