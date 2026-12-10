@@ -1,6 +1,14 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [v2.98.0](https://github.com/France-ioi/AlgoreaFrontend/compare/v2.97.2...v2.98.0) - 2026-12-10
+
+- group Access: list membership grants for the whole group and for descendants, with edit when the manager can grant
+- group Access: revoke a membership grant from a row
+- group Access: search existing content to set new permissions for the group
+- permissions: allow Can watch Result when Can view is Info (requires a backend that accepts that combination)
+- fix the floating Save bar appearing after a parameters reload on Firefox
+
 ## [v2.97.2](https://github.com/France-ioi/AlgoreaFrontend/compare/v2.97.1...v2.97.2) - 2026-12-03
 
 - group progress: show the grid from the group's activity when the chapter's children cannot be listed, instead of an error
