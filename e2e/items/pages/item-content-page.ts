@@ -254,18 +254,34 @@ export class ItemContentPage {
     await expect.soft(this.page.getByText('to list the content of this skill.')).toBeVisible();
   }
 
+  /**
+   * Close any visible toasts without waiting for the 5s auto-dismiss timer.
+   * Leftover toast overlays sit in `.cdk-overlay-container` and intercept clicks (e.g. Translate)
+   * on Firefox; pause-on-hover can also keep them stuck if the cursor rests on them.
+   */
+  async dismissVisibleToasts(): Promise<void> {
+    const toastLocator = this.page.locator('alg-toast-messages');
+    // Close first() in a loop: dismissing removes nodes, so indexed nth() can click the wrong control.
+    for (let i = 0; i < 5; i++) {
+      const closeButton = toastLocator.getByRole('button').first();
+      if (await closeButton.count() === 0) break;
+      const closed = await closeButton.click({ timeout: 1000 }).then(() => true).catch(() => false);
+      if (!closed) break;
+    }
+    await this.page.mouse.move(0, 0).catch(() => undefined);
+  }
+
   async checkToastNotification(message: string): Promise<void> {
     const toastLocator = this.page.locator('alg-toast-messages');
-    const successfulLocator = toastLocator.getByText(message);
-    await expect.soft(successfulLocator).toBeVisible();
-    // Best-effort cleanup: try to close the toast so the next assertion sees a clean state.
+    const messageRow = toastLocator.locator('.message').filter({ hasText: message }).first();
+    await expect.soft(messageRow).toBeVisible();
+    // Close only the matching toast — leave unrelated messages alone. Callers that need a fully
+    // clear overlay (e.g. before Translate) should use dismissVisibleToasts() explicitly.
     // Toasts auto-dismiss after 5s (DISPLAY_DURATION in MessageService), so on a slow CI runner
-    // the close button may already be gone by the time we try to click it; don't fail the test
-    // on that — the next `not.toBeVisible()` assertion is the real post-condition.
-    await toastLocator.getByRole('button').click({ timeout: 1000 }).catch(() => undefined);
-    // Pause-on-hover: if the click missed, leave the toast so auto-dismiss can still fire.
+    // the close button may already be gone; don't fail the test on that.
+    await messageRow.getByRole('button').click({ timeout: 1000 }).catch(() => undefined);
     await this.page.mouse.move(0, 0).catch(() => undefined);
-    await expect.soft(successfulLocator).not.toBeVisible();
+    await expect.soft(messageRow).not.toBeVisible();
   }
 
   async isSaveBtnVisible(): Promise<boolean> {
@@ -312,16 +328,27 @@ export class ItemContentPage {
 
   async createChildItem(name: string, type = 'Chapter'): Promise<string | undefined> {
     await this.addChildItem(name, type);
-    await this.isSaveBtnVisible();
+    await expect(this.saveBtnLocator).toBeVisible();
+    await expect(this.saveBtnLocator).toBeEnabled();
     // Set up the response listener BEFORE the click so we never miss the response if the API
-    // happens to answer faster than the next microtask.
-    const responsePromise = this.page.waitForResponse(`${apiUrl}/items`);
-    await this.saveChanges();
+    // happens to answer faster than the next microtask. Match method + exact URL (string match
+    // alone can catch unrelated /items… responses and miss the create POST on Firefox).
+    const responsePromise = this.page.waitForResponse(resp =>
+      resp.request().method() === 'POST'
+      && resp.url() === `${apiUrl}/items`
+      && resp.ok());
+    // Click directly: saveChanges() uses soft expects with the full 30s expect timeout, which
+    // can burn the remaining test budget during fixture setup on a heavy E2E root.
+    await this.saveBtnLocator.click();
     const response = await responsePromise;
-    // No toast assertion here — this is a fixture path. The successful API response is the proof
-    // of save; toasts auto-dismiss after 5s and asserting on them races with that timer on slow
-    // CI runners (see also `checkToastNotification`). Tests that explicitly cover the toast UX
-    // do their own assertion via `saveChangesAndCheckNotification`.
+    // Dismiss the success toast so it cannot intercept clicks after the next navigation (toasts live
+    // in the app-level overlay and survive in-app route changes). Do not wait for the save bar to
+    // clear: children-edit keeps `dirty` until a refresh remount, which can exceed the test budget.
+    // Full `page.goto` in the fixture/spec bypasses the Angular pending-changes guard.
+    await this.dismissVisibleToasts();
+    // No toast appear/disappear assertion here — this is a fixture path. The successful API response
+    // is the proof of save. Tests that explicitly cover the toast UX use
+    // `saveChangesAndCheckNotification`.
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const jsonResponse: { data: { id: string | undefined } | undefined } = await response.json();
     return jsonResponse.data?.id;
