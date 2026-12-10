@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, inject, input, signal, viewChild } from '@angular/core';
 import { Dialog } from '@angular/cdk/dialog';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { AsyncPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
@@ -37,7 +37,10 @@ import { ItemViewPerm } from 'src/app/items/models/item-view-permission';
 import { ItemGrantViewPerm } from 'src/app/items/models/item-grant-view-permission';
 import { ItemWatchPerm } from 'src/app/items/models/item-watch-permission';
 import { ItemEditPerm } from 'src/app/items/models/item-edit-permission';
+import { ItemFound } from 'src/app/data-access/search-item.service';
+import { ItemType } from 'src/app/items/models/item-type';
 import { GrantItemGroup, GrantRow, groupByItem, toGrantRow } from './group-access-row';
+import { GroupAccessContentPickerComponent } from './group-access-content-picker.component';
 
 const minimumCorePermissions: ItemCorePerm = {
   canView: ItemViewPerm.None,
@@ -68,6 +71,7 @@ const minimumCorePermissions: ItemCorePerm = {
     PathSuggestionComponent,
     ShowOverlayDirective,
     ShowOverlayHoverTargetDirective,
+    GroupAccessContentPickerComponent,
   ]
 })
 export class GroupAccessComponent {
@@ -90,9 +94,12 @@ export class GroupAccessComponent {
   protected readonly wholeGroupState$ = this.sectionState(0, this.retryWholeGroup$);
   protected readonly descendantsState$ = this.sectionState(1, this.retryDescendants$);
 
+  private readonly contentPicker = viewChild(GroupAccessContentPickerComponent);
+
   protected readonly overlayItemId = signal<string | undefined>(undefined);
   protected readonly editError = signal(false);
   protected readonly revoking = signal(false);
+  private readonly selectingItem = signal(false);
 
   constructor() {
     this.destroyRef.onDestroy(() => {
@@ -120,35 +127,74 @@ export class GroupAccessComponent {
     const { item } = row.grant;
     if (item.string === undefined) {
       // No giver permissions to load; validation limits the editor, but it must always show Can enter.
-      this.openEditor(row, minimumCorePermissions, true);
+      this.openEditor(this.editorParams(row, minimumCorePermissions, true));
       return;
     }
     this.getItemByIdService.get(item.id).pipe(
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
-      next: loaded => this.openEditor(row, loaded.permissions, item.requiresExplicitEntry ?? false),
+      next: loaded => this.openEditor(this.editorParams(row, loaded.permissions, item.requiresExplicitEntry ?? false)),
       error: () => this.editError.set(true),
     });
   }
 
-  private openEditor(row: GrantRow, currentUserPermissions: ItemCorePerm, requiresExplicitEntry: boolean): void {
+  protected setPermissions(item: ItemFound<ItemType>): void {
+    if (this.selectingItem()) return;
+    this.selectingItem.set(true);
+    this.editError.set(false);
+    const group = this.group();
+    this.getItemByIdService.get(item.id).pipe(
+      finalize(() => this.selectingItem.set(false)),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: loaded => {
+        const route = rawGroupRoute({ id: group.id, isUser: false });
+        this.openEditor({
+          currentUserPermissions: loaded.permissions,
+          item: {
+            id: loaded.id,
+            requiresExplicitEntry: loaded.requiresExplicitEntry,
+            string: { title: loaded.string.title },
+          },
+          group: route,
+          permReceiverName: group.name,
+          sourceGroup: route,
+          permGiverName: group.name,
+        }, () => this.contentPicker()?.clear());
+      },
+      error: () => this.editError.set(true),
+    });
+  }
+
+  private editorParams(
+    row: GrantRow,
+    currentUserPermissions: ItemCorePerm,
+    requiresExplicitEntry: boolean,
+  ): PermissionsEditDialogParams {
     const { item, group, sourceGroup } = row.grant;
     const hiddenTitle = $localize`Content that you cannot view (${item.id})`;
+    return {
+      currentUserPermissions,
+      item: { id: item.id, requiresExplicitEntry, string: { title: item.string ? item.string.title : hiddenTitle } },
+      // The granted-permissions view returns no receiver type, so the route is always a group route.
+      group: rawGroupRoute({ id: group.id, isUser: false }),
+      permReceiverName: group.name,
+      sourceGroup: rawGroupRoute({ id: sourceGroup.id, isUser: false }),
+      permGiverName: sourceGroup.name,
+    };
+  }
+
+  private openEditor(data: PermissionsEditDialogParams, onSaved?: () => void): void {
     this.dialogService.open<boolean, PermissionsEditDialogParams>(PermissionsEditDialogComponent, {
-      data: {
-        currentUserPermissions,
-        item: { id: item.id, requiresExplicitEntry, string: { title: item.string ? item.string.title : hiddenTitle } },
-        // The granted-permissions view returns no receiver type, so the route is always a group route.
-        group: rawGroupRoute({ id: group.id, isUser: false }),
-        permReceiverName: group.name,
-        sourceGroup: rawGroupRoute({ id: sourceGroup.id, isUser: false }),
-        permGiverName: sourceGroup.name,
-      },
+      data,
       disableClose: true,
     }).closed.pipe(
       filter(changed => !!changed),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe(() => this.reloadAll$.next());
+    ).subscribe(() => {
+      onSaved?.();
+      this.reloadAll$.next();
+    });
   }
 
   protected editLabel(row: GrantRow): string {
