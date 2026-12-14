@@ -274,13 +274,20 @@ describe('GroupProgressGridComponent', () => {
   });
 
   describe('attempt view', () => {
-    const attemptViewOptions = (): string[] =>
-      Array.from(el.querySelectorAll('[data-testid="attempt-view-control"] [data-testid="selection-control-value"]'))
-        .map(option => (option.textContent ?? '').trim());
+    const attemptViewControlOptions = (): HTMLElement[] =>
+      Array.from(el.querySelectorAll<HTMLElement>('[data-testid="attempt-view-control"] [data-testid="selection-control-value"]'));
+    const chooseAttemptView = async (label: string): Promise<void> => {
+      attemptViewControlOptions().find(option => (option.textContent ?? '').trim() === label)?.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const requestedAttemptViews = (): unknown[] =>
+      [ ...new Set(getUsersProgress.calls.allArgs().map(args => (args[2] as { attemptView?: unknown } | undefined)?.attemptView)) ];
 
     it('offers best and first-attempt views on an item allowing multiple attempts, even without any progress', async () => {
       await setup({ allowsMultipleAttempts: true, progress: [], users: [] });
-      expect(attemptViewOptions()).toEqual([ 'All attempts (best)', 'First attempt only' ]);
+      expect(attemptViewControlOptions().map(option => (option.textContent ?? '').trim()))
+        .toEqual([ 'All attempts (best)', 'First attempt only' ]);
     });
 
     it('hides the attempt view control on an item not allowing multiple attempts', async () => {
@@ -290,24 +297,21 @@ describe('GroupProgressGridComponent', () => {
 
     it('uses the best view by default', async () => {
       await setup({ allowsMultipleAttempts: true, progress: bothProgress });
-      expect(getUsersProgress).toHaveBeenCalled();
-      expect(getUsersProgress).not.toHaveBeenCalledWith(jasmine.anything(), jasmine.anything(), jasmine.objectContaining({ attemptView: 'first' }));
+      expect(requestedAttemptViews()).toEqual([ 'best' ]);
     });
 
     it('puts the first-attempt view in the URL and reloads the grid with it when chosen', async () => {
       await setup({ allowsMultipleAttempts: true, progress: bothProgress });
       getUsersProgress.calls.reset();
-      (el.querySelectorAll('[data-testid="attempt-view-control"] [data-testid="selection-control-value"]')[1] as HTMLElement).click();
-      await fixture.whenStable();
-      fixture.detectChanges();
+      await chooseAttemptView('First attempt only');
       expect(TestBed.inject(Router).url).toBe('/?attemptView=first');
-      expect(getUsersProgress).toHaveBeenCalledWith('g1', [ 'root' ], jasmine.objectContaining({ attemptView: 'first' }));
+      expect(getUsersProgress).toHaveBeenCalledWith('g1', [ 'root' ], jasmine.anything());
+      expect(requestedAttemptViews()).toEqual([ 'first' ]);
     });
 
     it('opens on the first-attempt view when the URL carries it', async () => {
       await setup({ allowsMultipleAttempts: true, progress: bothProgress, initialUrl: '/?attemptView=first' });
-      expect(getUsersProgress).toHaveBeenCalledWith('g1', [ 'root' ], jasmine.objectContaining({ attemptView: 'first' }));
-      expect(getUsersProgress).not.toHaveBeenCalledWith(jasmine.anything(), jasmine.anything(), jasmine.objectContaining({ attemptView: 'best' }));
+      expect(requestedAttemptViews()).toEqual([ 'first' ]);
       const active = el.querySelector('[data-testid="attempt-view-control"] .tabs-item.active');
       expect((active?.textContent ?? '').trim()).toBe('First attempt only');
     });
@@ -315,15 +319,14 @@ describe('GroupProgressGridComponent', () => {
     it('returns to the best view and drops it from the URL when chosen back', async () => {
       await setup({ allowsMultipleAttempts: true, progress: bothProgress, initialUrl: '/?attemptView=first' });
       getUsersProgress.calls.reset();
-      (el.querySelectorAll('[data-testid="attempt-view-control"] [data-testid="selection-control-value"]')[0] as HTMLElement).click();
-      await fixture.whenStable();
+      await chooseAttemptView('All attempts (best)');
       expect(TestBed.inject(Router).url).toBe('/');
-      expect(getUsersProgress).toHaveBeenCalledWith('g1', [ 'root' ], jasmine.objectContaining({ attemptView: 'best' }));
+      expect(requestedAttemptViews()).toEqual([ 'best' ]);
     });
 
     it('ignores a first-attempt URL on an item not allowing multiple attempts', async () => {
       await setup({ allowsMultipleAttempts: false, progress: bothProgress, initialUrl: '/?attemptView=first' });
-      expect(getUsersProgress).not.toHaveBeenCalledWith(jasmine.anything(), jasmine.anything(), jasmine.objectContaining({ attemptView: 'first' }));
+      expect(requestedAttemptViews()).toEqual([ 'best' ]);
     });
 
     const clickButton = (label: string): void => {
