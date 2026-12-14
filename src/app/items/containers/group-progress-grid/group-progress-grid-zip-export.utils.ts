@@ -3,6 +3,7 @@ import { canCurrentUserWatchMembers } from 'src/app/groups/models/group-manageme
 import { canCurrentUserWatchAnswers, ItemWithWatchPerm } from 'src/app/items/models/item-watch-permission';
 import { AppConfig } from 'src/app/config';
 import { TypeFilter } from '../../models/composition-filter';
+import { AttemptView } from '../../models/attempt-view';
 import { GroupProgressGridZipExportService } from './group-progress-grid-zip-export.service';
 
 /** Async ZIP retrieval uses the notification bell, which requires notifications + SLS. */
@@ -26,6 +27,7 @@ export function triggerGroupProgressZipExport(
   zipExportService: GroupProgressGridZipExportService,
   groupId: string,
   parentItemId: string,
+  attemptView: AttemptView,
 ): void {
-  zipExportService.export(groupId, parentItemId);
+  zipExportService.export(groupId, parentItemId, attemptView);
 }

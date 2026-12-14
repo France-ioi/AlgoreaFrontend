@@ -341,10 +341,10 @@ export class GroupProgressGridComponent {
   onCSVExport(): void {
     const group = this.group();
     const itemData = this.itemData();
-    this.csvExportService.export(group.id, itemData.item.id, this.currentFilter());
+    this.csvExportService.export(group.id, itemData.item.id, this.currentFilter(), this.attemptView());
   }
 
   onZipExport(): void {
-    triggerGroupProgressZipExport(this.zipExportService, this.group().id, this.itemData().item.id);
+    triggerGroupProgressZipExport(this.zipExportService, this.group().id, this.itemData().item.id, this.attemptView());
   }
 }
