@@ -75,6 +75,7 @@ interface Setup {
   teamsProgress?: ParticipantProgresses,
   listChildren?: Observable<unknown[]>,
   allowsMultipleAttempts?: boolean,
+  initialUrl?: string,
 }
 
 describe('GroupProgressGridComponent', () => {
@@ -130,6 +131,7 @@ describe('GroupProgressGridComponent', () => {
       ],
     }).compileComponents();
 
+    if (s.initialUrl) await TestBed.inject(Router).navigateByUrl(s.initialUrl);
     fixture = TestBed.createComponent(GroupProgressGridComponent);
     const itemData: ItemData = {
       route: itemRoute('activity', 'root', { path: [] }),
@@ -273,6 +275,28 @@ describe('GroupProgressGridComponent', () => {
       fixture.detectChanges();
       expect(TestBed.inject(Router).url).toBe('/?attemptView=first');
       expect(getUsersProgress).toHaveBeenCalledWith('g1', [ 'root' ], jasmine.objectContaining({ attemptView: 'first' }));
+    });
+
+    it('opens on the first-attempt view when the URL carries it', async () => {
+      await setup({ allowsMultipleAttempts: true, progress: bothProgress, initialUrl: '/?attemptView=first' });
+      expect(getUsersProgress).toHaveBeenCalledWith('g1', [ 'root' ], jasmine.objectContaining({ attemptView: 'first' }));
+      expect(getUsersProgress).not.toHaveBeenCalledWith(jasmine.anything(), jasmine.anything(), jasmine.objectContaining({ attemptView: 'best' }));
+      const active = el.querySelector('[data-testid="attempt-view-control"] .tabs-item.active');
+      expect((active?.textContent ?? '').trim()).toBe('First attempt only');
+    });
+
+    it('returns to the best view and drops it from the URL when chosen back', async () => {
+      await setup({ allowsMultipleAttempts: true, progress: bothProgress, initialUrl: '/?attemptView=first' });
+      getUsersProgress.calls.reset();
+      (el.querySelectorAll('[data-testid="attempt-view-control"] [data-testid="selection-control-value"]')[0] as HTMLElement).click();
+      await fixture.whenStable();
+      expect(TestBed.inject(Router).url).toBe('/');
+      expect(getUsersProgress).toHaveBeenCalledWith('g1', [ 'root' ], jasmine.objectContaining({ attemptView: 'best' }));
+    });
+
+    it('ignores a first-attempt URL on an item not allowing multiple attempts', async () => {
+      await setup({ allowsMultipleAttempts: false, progress: bothProgress, initialUrl: '/?attemptView=first' });
+      expect(getUsersProgress).not.toHaveBeenCalledWith(jasmine.anything(), jasmine.anything(), jasmine.objectContaining({ attemptView: 'first' }));
     });
   });
 });
