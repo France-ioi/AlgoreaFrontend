@@ -1,7 +1,7 @@
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { combineLatest, Observable, Subject } from 'rxjs';
-import { filter, map, shareReplay, switchMap } from 'rxjs/operators';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { filter, shareReplay, switchMap } from 'rxjs/operators';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { canCurrentUserGrantGroupAccess } from 'src/app/groups/models/group-management';
 import { Group } from 'src/app/groups/models/group';
 import { GetGroupChildrenService } from 'src/app/groups/data-access/get-group-children.service';
@@ -29,7 +29,7 @@ import {
   PermissionsEditDialogParams,
 } from '../../containers/permissions-edit-dialog/permissions-edit-dialog.component';
 import { UserProgressComponent } from '../../containers/user-progress/user-progress.component';
-import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
+import { RouterLink, UrlTree } from '@angular/router';
 import { LoadingComponent } from 'src/app/ui-components/loading/loading.component';
 import { ErrorComponent } from 'src/app/ui-components/error/error.component';
 import { AsyncPipe } from '@angular/common';
@@ -55,7 +55,8 @@ import {
 } from './group-progress-grid-zip-export.utils';
 import { DataColumn, DataRow, ProgressDataDialog } from './group-progress-grid.types';
 import { SelectionComponent } from 'src/app/ui-components/selection/selection.component';
-import { AttemptView, attemptViewUrlParam, parseAttemptView } from '../../models/attempt-view';
+import { AttemptView } from '../../models/attempt-view';
+import { attemptViewOptions, urlAttemptView } from './group-progress-grid-attempt-view';
 import { ensureDefined } from 'src/app/utils/assert';
 
 export type { Progress } from './group-progress-grid.types';
@@ -101,9 +102,6 @@ export class GroupProgressGridComponent {
   private itemRouter = inject(ItemRouter);
   private dialogService = inject(Dialog);
   private destroyRef = inject(DestroyRef);
-  private router = inject(Router);
-  private activatedRoute = inject(ActivatedRoute);
-
   readonly group = input.required<Group>();
   readonly itemData = input.required<ItemData>();
 
@@ -122,15 +120,9 @@ export class GroupProgressGridComponent {
   );
 
   readonly canChooseAttemptView = computed(() => this.itemData().item.allowsMultipleAttempts);
-  readonly attemptViewOptions: { label: string, value: AttemptView }[] = [
-    { label: $localize`All attempts (best)`, value: 'best' },
-    { label: $localize`First attempt only`, value: 'first' },
-  ];
-  private readonly urlAttemptView = toSignal(
-    this.activatedRoute.queryParamMap.pipe(map(params => parseAttemptView(params.get(attemptViewUrlParam)))),
-    { initialValue: 'best' },
-  );
-  readonly attemptView = computed((): AttemptView => (this.canChooseAttemptView() ? this.urlAttemptView() : 'best'));
+  readonly attemptViewOptions = attemptViewOptions;
+  private readonly urlAttemptView = urlAttemptView();
+  readonly attemptView = computed((): AttemptView => (this.canChooseAttemptView() ? this.urlAttemptView.attemptView() : 'best'));
   readonly selectedAttemptViewIndex = computed(() => this.attemptViewOptions.findIndex(o => o.value === this.attemptView()));
 
   readonly childrenListingSkipped = computed(() => !canListGroupProgressGridChildren(this.itemData()));
@@ -292,13 +284,7 @@ export class GroupProgressGridComponent {
   }
 
   onAttemptViewChange(index: number): void {
-    const attemptView = ensureDefined(this.attemptViewOptions[index]).value;
-    void this.router.navigate([], {
-      relativeTo: this.activatedRoute,
-      // the best view is the default one, so it is kept out of the URL
-      queryParams: { [attemptViewUrlParam]: attemptView === 'first' ? attemptView : null },
-      queryParamsHandling: 'merge',
-    });
+    this.urlAttemptView.navigateTo(ensureDefined(this.attemptViewOptions[index]).value);
   }
 
   refreshRows(): void {
