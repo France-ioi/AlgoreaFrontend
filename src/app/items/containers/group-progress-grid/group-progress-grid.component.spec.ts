@@ -6,6 +6,7 @@ import { provideMockStore } from '@ngrx/store/testing';
 import { NEVER, Observable, of, throwError } from 'rxjs';
 import { ProgressCSVService } from 'src/app/data-access/progress-csv.service';
 import { GroupResultsExportService } from 'src/app/data-access/group-results-export.service';
+import { UserSessionService } from 'src/app/services/user-session.service';
 import { GroupProgressGridComponent } from './group-progress-grid.component';
 import { Group } from 'src/app/groups/models/group';
 import { ItemData } from '../../models/item-data';
@@ -123,6 +124,7 @@ describe('GroupProgressGridComponent', () => {
             languages: [ { tag: 'en', path: '' } ],
           },
         },
+        { provide: UserSessionService, useValue: { userProfile$: of({ groupId: 'me' }) } },
         { provide: ProgressCSVService, useValue: { getCSVData } },
         { provide: GroupResultsExportService, useValue: { getGroupResultsToken } },
         { provide: GetItemChildrenService, useValue: { get: listChildren } },
@@ -344,6 +346,24 @@ describe('GroupProgressGridComponent', () => {
       clickButton('Export as zip');
       expect(getCSVData).toHaveBeenCalledWith('g1', 'user', [ 'root' ], 'best');
       expect(getGroupResultsToken).toHaveBeenCalledWith('g1', [ 'root' ], 'best');
+    });
+
+    const openTaskCellDetail = (): Element | null => {
+      (el.querySelectorAll('td.user-progress-td')[1] as HTMLElement).click(); // c1, a task
+      fixture.detectChanges();
+      return document.body.querySelector('alg-user-progress-details');
+    };
+    const linkLabels = (overlay: Element | null): string[] =>
+      Array.from(overlay?.querySelectorAll('a[alg-button]') ?? []).map(a => (a.textContent ?? '').trim());
+
+    it('links the progress detail to the best answer in the best view', async () => {
+      await setup({ allowsMultipleAttempts: true, currentResult: result(null), progress: bothProgress });
+      expect(linkLabels(openTaskCellDetail())).toEqual([ 'View answer', 'History' ]);
+    });
+
+    it('does not link the progress detail to the best answer in the first-attempt view', async () => {
+      await setup({ allowsMultipleAttempts: true, currentResult: result(null), progress: bothProgress, initialUrl: '/?attemptView=first' });
+      expect(linkLabels(openTaskCellDetail())).toEqual([ 'History' ]);
     });
   });
 });

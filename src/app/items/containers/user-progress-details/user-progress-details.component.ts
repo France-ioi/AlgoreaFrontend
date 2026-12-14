@@ -17,6 +17,7 @@ import { TooltipDirective } from 'src/app/ui-components/tooltip/tooltip.directiv
 import { Store } from '@ngrx/store';
 import { fromItemContent } from 'src/app/items/store';
 import { fromObservation } from 'src/app/store/observation';
+import { AttemptView } from 'src/app/items/models/attempt-view';
 
 export interface ProgressData {
   progress: Progress,
@@ -29,6 +30,8 @@ export interface ProgressData {
     id: string,
     isUser: boolean,
   },
+  /** The answer link targets the best answer over all attempts, so it is not offered in the first-attempt view. */
+  attemptView?: AttemptView,
 }
 
 @Component({

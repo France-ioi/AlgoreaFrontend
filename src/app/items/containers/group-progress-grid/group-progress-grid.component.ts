@@ -255,6 +255,7 @@ export class GroupProgressGridComponent {
         id: row.id,
         isUser: this.currentFilter() === 'Users',
       },
+      attemptView: this.attemptView(),
     });
     this.progressDataDialog.set({
       item: {
