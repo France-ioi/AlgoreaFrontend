@@ -74,6 +74,7 @@ interface Setup {
   failingItems?: string[],
   teamsProgress?: ParticipantProgresses,
   listChildren?: Observable<unknown[]>,
+  allowsMultipleAttempts?: boolean,
 }
 
 describe('GroupProgressGridComponent', () => {
@@ -132,7 +133,7 @@ describe('GroupProgressGridComponent', () => {
     fixture = TestBed.createComponent(GroupProgressGridComponent);
     const itemData: ItemData = {
       route: itemRoute('activity', 'root', { path: [] }),
-      item: makeItem('root', 'Contest', s.canView ?? ItemViewPerm.Info),
+      item: { ...makeItem('root', 'Contest', s.canView ?? ItemViewPerm.Info), allowsMultipleAttempts: s.allowsMultipleAttempts ?? false },
       breadcrumbs: [],
       currentResult: s.currentResult,
     };
@@ -241,5 +242,21 @@ describe('GroupProgressGridComponent', () => {
     (el.querySelector('td.user-progress-td') as HTMLElement).click();
     fixture.detectChanges();
     expect(document.body.querySelector('alg-user-progress-details a[alg-button]')).not.toBeNull();
+  });
+
+  describe('attempt view', () => {
+    const attemptViewOptions = (): string[] =>
+      Array.from(el.querySelectorAll('[data-testid="attempt-view-control"] [data-testid="selection-control-value"]'))
+        .map(option => (option.textContent ?? '').trim());
+
+    it('offers best and first-attempt views on an item allowing multiple attempts, even without any progress', async () => {
+      await setup({ allowsMultipleAttempts: true, progress: [], users: [] });
+      expect(attemptViewOptions()).toEqual([ 'All attempts (best)', 'First attempt only' ]);
+    });
+
+    it('hides the attempt view control on an item not allowing multiple attempts', async () => {
+      await setup({ allowsMultipleAttempts: false, progress: bothProgress });
+      expect(el.querySelector('[data-testid="attempt-view-control"]')).toBeNull();
+    });
   });
 });
