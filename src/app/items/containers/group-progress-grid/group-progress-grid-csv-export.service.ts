@@ -6,6 +6,7 @@ import { ProgressCSVService } from 'src/app/data-access/progress-csv.service';
 import { ActionFeedbackService } from 'src/app/services/action-feedback.service';
 import { downloadFile } from 'src/app/utils/download-file';
 import { TypeFilter } from '../../models/composition-filter';
+import { AttemptView } from '../../models/attempt-view';
 
 @Injectable()
 export class GroupProgressGridCsvExportService {
@@ -15,19 +16,20 @@ export class GroupProgressGridCsvExportService {
 
   readonly isFetching = signal(false);
 
-  export(groupId: string, parentItemId: string, filter: TypeFilter): void {
+  export(groupId: string, parentItemId: string, filter: TypeFilter, attemptView: AttemptView): void {
     const downloadDataType = this.getDownloadTypeByFilter(filter);
+    const fileNameSuffix = attemptView === 'first' ? '-first-attempt' : '';
 
     this.isFetching.set(true);
     this.progressCSVService
-      .getCSVData(groupId, downloadDataType, [ parentItemId ])
+      .getCSVData(groupId, downloadDataType, [ parentItemId ], attemptView)
       .pipe(
         finalize(() => this.isFetching.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: data => {
-          downloadFile([ data ], `${parentItemId}-${new Date().toDateString()}.csv`, 'text/csv');
+          downloadFile([ data ], `${parentItemId}${fileNameSuffix}-${new Date().toDateString()}.csv`, 'text/csv');
         },
         error: err => {
           this.actionFeedbackService.unexpectedError();

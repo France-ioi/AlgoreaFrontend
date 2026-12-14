@@ -3,7 +3,9 @@ import { provideRouter, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideMockStore } from '@ngrx/store/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
+import { ProgressCSVService } from 'src/app/data-access/progress-csv.service';
+import { GroupResultsExportService } from 'src/app/data-access/group-results-export.service';
 import { GroupProgressGridComponent } from './group-progress-grid.component';
 import { Group } from 'src/app/groups/models/group';
 import { ItemData } from '../../models/item-data';
@@ -76,6 +78,7 @@ interface Setup {
   listChildren?: Observable<unknown[]>,
   allowsMultipleAttempts?: boolean,
   initialUrl?: string,
+  zipExportAllowed?: boolean,
 }
 
 describe('GroupProgressGridComponent', () => {
@@ -83,6 +86,8 @@ describe('GroupProgressGridComponent', () => {
   let listChildren: jasmine.Spy;
   let getUsersProgress: jasmine.Spy;
   let getTeamsProgress: jasmine.Spy;
+  let getCSVData: jasmine.Spy;
+  let getGroupResultsToken: jasmine.Spy;
   let el: HTMLElement;
 
   async function setup(s: Setup = {}): Promise<void> {
@@ -93,6 +98,8 @@ describe('GroupProgressGridComponent', () => {
       return of(progress);
     });
     getTeamsProgress = jasmine.createSpy('getTeamsProgress').and.callFake(() => of(s.teamsProgress ?? []));
+    getCSVData = jasmine.createSpy('getCSVData').and.returnValue(NEVER);
+    getGroupResultsToken = jasmine.createSpy('getGroupResultsToken').and.returnValue(NEVER);
     const users = s.users ?? [ { id: 'u1', user: { login: 'alice', firstName: 'Alice', lastName: 'A', groupId: 'u1' } } ];
     await TestBed.configureTestingModule({
       imports: [ GroupProgressGridComponent ],
@@ -106,7 +113,18 @@ describe('GroupProgressGridComponent', () => {
             { selector: fromObservation.selectObservedGroupInfo, value: null },
           ],
         }),
-        { provide: APPCONFIG, useValue: { apiUrl: '/api', featureFlags: {}, redirects: {}, languages: [ { tag: 'en', path: '' } ] } },
+        {
+          provide: APPCONFIG,
+          useValue: {
+            apiUrl: '/api',
+            featureFlags: { enableNotifications: !!s.zipExportAllowed },
+            slsApiUrl: s.zipExportAllowed ? 'https://sls.example' : undefined,
+            redirects: {},
+            languages: [ { tag: 'en', path: '' } ],
+          },
+        },
+        { provide: ProgressCSVService, useValue: { getCSVData } },
+        { provide: GroupResultsExportService, useValue: { getGroupResultsToken } },
         { provide: GetItemChildrenService, useValue: { get: listChildren } },
         {
           provide: GetItemByIdService,
@@ -133,13 +151,20 @@ describe('GroupProgressGridComponent', () => {
 
     if (s.initialUrl) await TestBed.inject(Router).navigateByUrl(s.initialUrl);
     fixture = TestBed.createComponent(GroupProgressGridComponent);
+    const rootItem = makeItem('root', 'Contest', s.canView ?? ItemViewPerm.Info);
     const itemData: ItemData = {
       route: itemRoute('activity', 'root', { path: [] }),
-      item: { ...makeItem('root', 'Contest', s.canView ?? ItemViewPerm.Info), allowsMultipleAttempts: s.allowsMultipleAttempts ?? false },
+      item: {
+        ...rootItem,
+        allowsMultipleAttempts: s.allowsMultipleAttempts ?? false,
+        permissions: { ...rootItem.permissions, canWatch: s.zipExportAllowed ? ItemWatchPerm.Answer : ItemWatchPerm.Result },
+      },
       breadcrumbs: [],
       currentResult: s.currentResult,
     };
-    fixture.componentRef.setInput('group', { id: 'g1', name: 'My group', currentUserCanGrantGroupAccess: false } as unknown as Group);
+    fixture.componentRef.setInput('group', {
+      id: 'g1', name: 'My group', currentUserCanGrantGroupAccess: false, currentUserCanWatchMembers: !!s.zipExportAllowed,
+    } as unknown as Group);
     fixture.componentRef.setInput('itemData', itemData);
     el = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
@@ -297,6 +322,28 @@ describe('GroupProgressGridComponent', () => {
     it('ignores a first-attempt URL on an item not allowing multiple attempts', async () => {
       await setup({ allowsMultipleAttempts: false, progress: bothProgress, initialUrl: '/?attemptView=first' });
       expect(getUsersProgress).not.toHaveBeenCalledWith(jasmine.anything(), jasmine.anything(), jasmine.objectContaining({ attemptView: 'first' }));
+    });
+
+    const clickButton = (label: string): void => {
+      const button = Array.from(el.querySelectorAll('button')).find(b => (b.textContent ?? '').trim() === label);
+      if (!button) throw new Error(`no "${label}" button`);
+      button.click();
+    };
+
+    it('exports the CSV and the ZIP of the first attempt in the first-attempt view', async () => {
+      await setup({ allowsMultipleAttempts: true, progress: bothProgress, initialUrl: '/?attemptView=first', zipExportAllowed: true });
+      clickButton('Export as CSV');
+      clickButton('Export as zip');
+      expect(getCSVData).toHaveBeenCalledWith('g1', 'user', [ 'root' ], 'first');
+      expect(getGroupResultsToken).toHaveBeenCalledWith('g1', [ 'root' ], 'first');
+    });
+
+    it('exports the CSV and the ZIP of the best results in the best view', async () => {
+      await setup({ allowsMultipleAttempts: true, progress: bothProgress, zipExportAllowed: true });
+      clickButton('Export as CSV');
+      clickButton('Export as zip');
+      expect(getCSVData).toHaveBeenCalledWith('g1', 'user', [ 'root' ], 'best');
+      expect(getGroupResultsToken).toHaveBeenCalledWith('g1', [ 'root' ], 'best');
     });
   });
 });
