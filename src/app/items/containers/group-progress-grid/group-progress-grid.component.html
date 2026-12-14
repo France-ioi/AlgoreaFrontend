@@ -2,6 +2,15 @@
   (change)="onFilterChange($event)"
  />
 
+@if (canChooseAttemptView()) {
+  <div class="attempt-view-control" data-testid="attempt-view-control">
+    <alg-selection [items]="attemptViewOptions"
+      [selected]="0"
+      type="square"
+     />
+  </div>
+}
+
 @if (columns$ | async; as columnsState) {
   @if (rows$ | async; as rowsState) {
     @if (rowsState.isError || columnsState.isError) {

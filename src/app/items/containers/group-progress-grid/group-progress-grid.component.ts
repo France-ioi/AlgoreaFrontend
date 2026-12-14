@@ -54,6 +54,8 @@ import {
   triggerGroupProgressZipExport,
 } from './group-progress-grid-zip-export.utils';
 import { DataColumn, DataRow, ProgressDataDialog } from './group-progress-grid.types';
+import { SelectionComponent } from 'src/app/ui-components/selection/selection.component';
+import { AttemptView } from '../../models/attempt-view';
 
 export type { Progress } from './group-progress-grid.types';
 
@@ -80,6 +82,7 @@ export type { Progress } from './group-progress-grid.types';
     CdkMenu,
     TooltipDirective,
     UserLinkWithActionsComponent,
+    SelectionComponent,
   ]
 })
 export class GroupProgressGridComponent {
@@ -114,6 +117,12 @@ export class GroupProgressGridComponent {
     canCurrentUserGrantGroupAccess(this.group())
     && canCurrentUserGivePermToItem(this.itemData().item)
   );
+
+  readonly canChooseAttemptView = computed(() => this.itemData().item.allowsMultipleAttempts);
+  readonly attemptViewOptions: { label: string, value: AttemptView }[] = [
+    { label: $localize`All attempts (best)`, value: 'best' },
+    { label: $localize`First attempt only`, value: 'first' },
+  ];
 
   readonly childrenListingSkipped = computed(() => !canListGroupProgressGridChildren(this.itemData()));
 
