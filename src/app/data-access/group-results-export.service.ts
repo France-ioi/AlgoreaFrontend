@@ -7,6 +7,7 @@ import { IdentityTokenService } from '../services/auth/identity-token.service';
 import { decodeSnakeCase } from '../utils/operators/decode';
 import { isHttpsAbsoluteUrl } from '../utils/open-https-download-url';
 import { ActionResponse, successData } from './action-response';
+import { AttemptView, withAttemptViewParam } from '../items/models/attempt-view';
 
 const groupResultsTokenDataSchema = z.object({
   groupResultsToken: z.string(),
@@ -34,8 +35,9 @@ export class GroupResultsExportService {
   private config = inject(APPCONFIG);
   private identityTokenService = inject(IdentityTokenService);
 
-  getGroupResultsToken(groupId: string, parentItemIds: string[]): Observable<GroupResultsTokenData> {
-    const params = new HttpParams().set('parent_item_ids', parentItemIds.join(','));
+  /** The attempt view is carried by the token, so the serverless export follows it without being told. */
+  getGroupResultsToken(groupId: string, parentItemIds: string[], attemptView?: AttemptView): Observable<GroupResultsTokenData> {
+    const params = withAttemptViewParam(new HttpParams().set('parent_item_ids', parentItemIds.join(',')), attemptView);
     return this.http
       .post<ActionResponse<unknown>>(
         `${this.config.apiUrl}/groups/${groupId}/group-results-token`,
