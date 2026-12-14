@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideMockStore } from '@ngrx/store/testing';
@@ -257,6 +257,22 @@ describe('GroupProgressGridComponent', () => {
     it('hides the attempt view control on an item not allowing multiple attempts', async () => {
       await setup({ allowsMultipleAttempts: false, progress: bothProgress });
       expect(el.querySelector('[data-testid="attempt-view-control"]')).toBeNull();
+    });
+
+    it('uses the best view by default', async () => {
+      await setup({ allowsMultipleAttempts: true, progress: bothProgress });
+      expect(getUsersProgress).toHaveBeenCalled();
+      expect(getUsersProgress).not.toHaveBeenCalledWith(jasmine.anything(), jasmine.anything(), jasmine.objectContaining({ attemptView: 'first' }));
+    });
+
+    it('puts the first-attempt view in the URL and reloads the grid with it when chosen', async () => {
+      await setup({ allowsMultipleAttempts: true, progress: bothProgress });
+      getUsersProgress.calls.reset();
+      (el.querySelectorAll('[data-testid="attempt-view-control"] [data-testid="selection-control-value"]')[1] as HTMLElement).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(TestBed.inject(Router).url).toBe('/?attemptView=first');
+      expect(getUsersProgress).toHaveBeenCalledWith('g1', [ 'root' ], jasmine.objectContaining({ attemptView: 'first' }));
     });
   });
 });

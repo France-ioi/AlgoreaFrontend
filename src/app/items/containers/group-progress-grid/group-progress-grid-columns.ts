@@ -8,6 +8,7 @@ import { ItemData } from '../../models/item-data';
 import { TypeFilter } from '../../models/composition-filter';
 import { DataColumn } from './group-progress-grid.types';
 import { getGroupProgress } from './group-progress-grid-data';
+import { AttemptView } from '../../models/attempt-view';
 
 /**
  * Listing the children of an item requires a started result and a content view on it, which an observer who can only
@@ -62,9 +63,10 @@ function getColumnsFromProgress(
   groupId: string,
   filter: TypeFilter,
   pageSize: number,
+  attemptView: AttemptView,
 ): Observable<DataColumn[]> {
   const currentItemId = itemData.item.id;
-  return getGroupProgress(getGroupProgressService, { itemId: currentItemId, groupId, filter, pageSize }).pipe(
+  return getGroupProgress(getGroupProgressService, { itemId: currentItemId, groupId, filter, pageSize, attemptView }).pipe(
     map(progress => [ ...new Set(progress.map(p => p.itemId)) ].filter(id => id !== currentItemId)),
     switchMap(childIds => {
       if (childIds.length === 0) return of([]);
@@ -84,10 +86,12 @@ export function getGroupProgressGridColumns(
     groupProgress: GetGroupProgressService,
   },
   itemData: ItemData,
-  params: { groupId: string, filter: TypeFilter, pageSize: number },
+  params: { groupId: string, filter: TypeFilter, pageSize: number, attemptView: AttemptView },
 ): Observable<DataColumn[]> {
   return defer(() => {
     if (canListGroupProgressGridChildren(itemData)) return getColumnsFromChildrenListing(services.itemChildren, itemData);
-    return getColumnsFromProgress(services.itemById, services.groupProgress, itemData, params.groupId, params.filter, params.pageSize);
+    return getColumnsFromProgress(
+      services.itemById, services.groupProgress, itemData, params.groupId, params.filter, params.pageSize, params.attemptView,
+    );
   });
 }

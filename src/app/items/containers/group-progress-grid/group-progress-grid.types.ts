@@ -3,6 +3,7 @@ import { ItemType } from 'src/app/items/models/item-type';
 import { ItemCorePerm } from 'src/app/items/models/item-permissions';
 import { RawGroupRoute } from 'src/app/models/routing/group-route';
 import { TypeFilter } from '../../models/composition-filter';
+import { AttemptView } from '../../models/attempt-view';
 
 export type Progress = {
   groupId: string,
@@ -41,6 +42,7 @@ export interface DataFetching {
   filter: TypeFilter,
   fromId?: string,
   pageSize: number,
+  attemptView: AttemptView,
 }
 
 export interface ProgressDataDialog {
