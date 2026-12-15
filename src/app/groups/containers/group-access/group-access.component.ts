@@ -29,7 +29,7 @@ import {
 import { ItemFound } from 'src/app/data-access/search-item.service';
 import { ItemType } from 'src/app/items/models/item-type';
 import { GrantItemGroup, GrantRow } from './group-access-row';
-import { GroupAccessGrants, hiddenItemTitle } from './group-access-grants';
+import { GrantSection, GroupAccessGrants, hiddenItemTitle } from './group-access-grants';
 import { GroupAccessContentPickerComponent } from './group-access-content-picker.component';
 
 @Component({
@@ -78,8 +78,8 @@ export class GroupAccessComponent {
   protected readonly revoking = signal(false);
   private readonly selectingItem = signal(false);
 
-  protected retry(descendants: boolean): void {
-    this.grants.retry(descendants ? 'descendants' : 'wholeGroup');
+  protected retry(section: GrantSection): void {
+    this.grants.retry(section);
   }
 
   protected edit(row: GrantRow): void {

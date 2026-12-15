@@ -8,14 +8,14 @@
 
   <h2 class="alg-h2 alg-text-normal alg-base-title-space" i18n>Given to the whole group</h2>
   <ng-container
-    *ngTemplateOutlet="section; context: { $implicit: wholeGroupState$ | async, descendants: false }"
+    *ngTemplateOutlet="section; context: { $implicit: wholeGroupState$ | async, section: 'wholeGroup' }"
   />
 
   <alg-group-access-content-picker (itemSelected)="setPermissions($event)" />
 
   <h2 class="alg-h2 alg-text-normal alg-base-title-space" i18n>Given to specific descendants of this group</h2>
   <ng-container
-    *ngTemplateOutlet="section; context: { $implicit: descendantsState$ | async, descendants: true }"
+    *ngTemplateOutlet="section; context: { $implicit: descendantsState$ | async, section: 'descendants' }"
   />
 } @else {
   <alg-error icon="ph-duotone ph-prohibit"
@@ -23,7 +23,7 @@
    />
 }
 
-<ng-template #section let-state let-descendants="descendants">
+<ng-template #section let-state let-section="section">
   @if (state) {
     @if (state.isFetching) {
       <div class="spinner">
@@ -35,7 +35,7 @@
         i18n-message message="Error while loading grants."
         [showRefreshButton]="true"
         refreshButtonType="refresh"
-        (refresh)="retry(descendants)"
+        (refresh)="retry(section)"
        />
     }
     @if (state.isReady) {
