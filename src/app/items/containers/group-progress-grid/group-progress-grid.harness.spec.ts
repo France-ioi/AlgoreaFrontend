@@ -92,7 +92,7 @@ export interface GroupProgressGridHarness {
   getUsersProgress: jasmine.Spy,
   getTeamsProgress: jasmine.Spy,
   getCSVData: jasmine.Spy,
-  getGroupResultsToken: jasmine.Spy,
+  requestExport: jasmine.Spy,
 }
 
 /** Renders the grid on a `root` item of group `g1`, with every service faked. */
@@ -105,7 +105,8 @@ export async function setupGroupProgressGrid(s: GroupProgressGridSetup = {}): Pr
   });
   const getTeamsProgress = jasmine.createSpy('getTeamsProgress').and.callFake(() => of(s.teamsProgress ?? []));
   const getCSVData = jasmine.createSpy('getCSVData').and.returnValue(NEVER);
-  const getGroupResultsToken = jasmine.createSpy('getGroupResultsToken').and.returnValue(NEVER);
+  const getGroupResultsToken = jasmine.createSpy('getGroupResultsToken').and.returnValue(of({ groupResultsToken: 'tok', expiresIn: 60 }));
+  const requestExport = jasmine.createSpy('requestExport').and.returnValue(NEVER);
   const users = s.users ?? [ { id: 'u1', user: { login: 'alice', firstName: 'Alice', lastName: 'A', groupId: 'u1' } } ];
   await TestBed.configureTestingModule({
     imports: [ GroupProgressGridComponent ],
@@ -131,7 +132,7 @@ export async function setupGroupProgressGrid(s: GroupProgressGridSetup = {}): Pr
       },
       { provide: UserSessionService, useValue: { userProfile$: of({ groupId: 'me' }) } },
       { provide: ProgressCSVService, useValue: { getCSVData } },
-      { provide: GroupResultsExportService, useValue: { getGroupResultsToken } },
+      { provide: GroupResultsExportService, useValue: { getGroupResultsToken, requestExport } },
       { provide: GetItemChildrenService, useValue: { get: listChildren } },
       {
         provide: GetItemByIdService,
@@ -177,5 +178,5 @@ export async function setupGroupProgressGrid(s: GroupProgressGridSetup = {}): Pr
   fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
-  return { fixture, el, listChildren, getUsersProgress, getTeamsProgress, getCSVData, getGroupResultsToken };
+  return { fixture, el, listChildren, getUsersProgress, getTeamsProgress, getCSVData, requestExport };
 }

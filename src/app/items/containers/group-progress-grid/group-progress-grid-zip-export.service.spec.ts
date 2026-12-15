@@ -56,12 +56,22 @@ describe('GroupProgressGridZipExportService', () => {
 
     service.export('42', '210', 'best');
 
-    expect(groupResultsExportService.getGroupResultsToken).toHaveBeenCalledWith('42', [ '210' ], 'best');
-    expect(groupResultsExportService.requestExport).toHaveBeenCalledWith('tok', '42', [ '210' ]);
+    expect(groupResultsExportService.getGroupResultsToken).toHaveBeenCalledWith('42', [ '210' ]);
+    expect(groupResultsExportService.requestExport).toHaveBeenCalledWith('tok', '42', [ '210' ], 'best');
     expect(actionFeedbackService.success).toHaveBeenCalledWith(
       jasmine.stringMatching(/export requested/i),
     );
     expect(service.isFetching()).toBe(false);
+  });
+
+  it('requests the export of the first attempt with a token that does not carry the attempt view', () => {
+    groupResultsExportService.getGroupResultsToken.and.returnValue(of(tokenData));
+    groupResultsExportService.requestExport.and.returnValue(of(exportData));
+
+    service.export('42', '210', 'first');
+
+    expect(groupResultsExportService.getGroupResultsToken).toHaveBeenCalledWith('42', [ '210' ]);
+    expect(groupResultsExportService.requestExport).toHaveBeenCalledWith('tok', '42', [ '210' ], 'first');
   });
 
   it('toggles isFetching via finalize', () => {

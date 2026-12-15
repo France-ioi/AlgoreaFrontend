@@ -7,7 +7,7 @@ import { IdentityTokenService } from '../services/auth/identity-token.service';
 import { decodeSnakeCase } from '../utils/operators/decode';
 import { isHttpsAbsoluteUrl } from '../utils/open-https-download-url';
 import { ActionResponse, successData } from './action-response';
-import { AttemptView, withAttemptViewParam } from '../items/models/attempt-view';
+import { AttemptView, attemptViewApiParam } from '../items/models/attempt-view';
 
 const groupResultsTokenDataSchema = z.object({
   groupResultsToken: z.string(),
@@ -35,9 +35,8 @@ export class GroupResultsExportService {
   private config = inject(APPCONFIG);
   private identityTokenService = inject(IdentityTokenService);
 
-  /** The attempt view is carried by the token, so the serverless export follows it without being told. */
-  getGroupResultsToken(groupId: string, parentItemIds: string[], attemptView?: AttemptView): Observable<GroupResultsTokenData> {
-    const params = withAttemptViewParam(new HttpParams().set('parent_item_ids', parentItemIds.join(',')), attemptView);
+  getGroupResultsToken(groupId: string, parentItemIds: string[]): Observable<GroupResultsTokenData> {
+    const params = new HttpParams().set('parent_item_ids', parentItemIds.join(','));
     return this.http
       .post<ActionResponse<unknown>>(
         `${this.config.apiUrl}/groups/${groupId}/group-results-token`,
@@ -54,12 +53,18 @@ export class GroupResultsExportService {
     groupResultsToken: string,
     groupId: string,
     parentItemIds: string[],
+    attemptView?: AttemptView,
   ): Observable<GroupResultsExportRequest> {
     const slsApiUrl = this.requireSlsApiUrl();
     return this.http
       .post<unknown>(
         `${slsApiUrl}/group-results-exports`,
-        { group_id: groupId, parent_item_ids: parentItemIds },
+        {
+          group_id: groupId,
+          parent_item_ids: parentItemIds,
+          // The serverless export defaults to the best view, so the mode is only sent for the first-attempt view.
+          ...(attemptView === 'first' ? { [attemptViewApiParam]: 'first' } : {}),
+        },
         // eslint-disable-next-line @typescript-eslint/naming-convention
         { headers: { Authorization: `Bearer ${groupResultsToken}` } },
       )
