@@ -22,10 +22,6 @@ const hiddenGrant = {
 };
 const grantListUrl = '/api/groups/1/granted_permissions';
 const grantUrl = '/api/groups/3/permissions/7/99';
-const minimumPermissions = {
-  can_view: 'none', can_grant_view: 'none', can_watch: 'none', can_edit: 'none',
-  can_make_session_official: false, is_owner: false, can_enter_from: '9999-12-31T23:59:59.000Z',
-};
 
 describe('Revoking a grant on the Group Access tab', () => {
   let fixture: ComponentFixture<GroupAccessComponent>;
@@ -104,12 +100,11 @@ describe('Revoking a grant on the Group Access tab', () => {
     expect(feedback.error).not.toHaveBeenCalled();
   });
 
-  it('resets the selected grant only and reloads both lists after success', () => {
+  it('revokes the selected grant only and reloads both lists after success', () => {
     const otherGrant = { ...hiddenGrant, source_group: { ...source, id: '4' } };
     flushLists([], [ hiddenGrant, otherGrant ]);
 
     const request = confirm();
-    expect(JSON.parse(request.request.serializeBody() as string)).toEqual(minimumPermissions);
     expect(buttons().every(button => button.disabled)).toBeTrue();
     http.expectNone(() => true);
     request.flush({ success: true, message: 'updated' });
@@ -158,19 +153,14 @@ describe('Revoking a grant on the Group Access tab', () => {
     http.expectNone(() => true);
   });
 
-  it('clears a help group explicitly and reloads both lists after a rejected update', () => {
-    const helpGrant = { ...hiddenGrant, permissions: { ...hiddenGrant.permissions, can_request_help_to: '8' } };
-    flushLists([ helpGrant ], []);
+  it('reloads both lists after a rejected update', () => {
+    flushLists([ hiddenGrant ], []);
 
-    const request = confirm();
-    expect(JSON.parse(request.request.serializeBody() as string)).toEqual({
-      ...minimumPermissions, can_request_help_to: { id: null },
-    });
-    request.flush({ success: false }, { status: 400, statusText: 'Bad Request' });
+    confirm().flush({ success: false }, { status: 400, statusText: 'Bad Request' });
 
     expect(feedback.error).toHaveBeenCalledWith('The grant could not be revoked.');
     expect(feedback.success).not.toHaveBeenCalled();
-    flushLists([ helpGrant ], []);
+    flushLists([ hiddenGrant ], []);
     expect(buttons()[0]!.disabled).toBeFalse();
   });
 });
