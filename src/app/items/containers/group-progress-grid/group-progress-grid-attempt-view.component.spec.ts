@@ -7,11 +7,11 @@ describe('GroupProgressGridComponent attempt view', () => {
   let fixture: ComponentFixture<GroupProgressGridComponent>;
   let getUsersProgress: jasmine.Spy;
   let getCSVData: jasmine.Spy;
-  let getGroupResultsToken: jasmine.Spy;
+  let requestExport: jasmine.Spy;
   let el: HTMLElement;
 
   async function setup(s: GroupProgressGridSetup = {}): Promise<void> {
-    ({ fixture, el, getUsersProgress, getCSVData, getGroupResultsToken } = await setupGroupProgressGrid(s));
+    ({ fixture, el, getUsersProgress, getCSVData, requestExport } = await setupGroupProgressGrid(s));
   }
 
   const attemptViewControlOptions = (): HTMLElement[] =>
@@ -80,7 +80,7 @@ describe('GroupProgressGridComponent attempt view', () => {
     clickButton('Export as CSV');
     clickButton('Export as zip');
     expect(getCSVData).toHaveBeenCalledWith('g1', 'user', [ 'root' ], 'first');
-    expect(getGroupResultsToken).toHaveBeenCalledWith('g1', [ 'root' ], 'first');
+    expect(requestExport).toHaveBeenCalledWith('tok', 'g1', [ 'root' ], 'first');
   });
 
   it('exports the CSV and the ZIP of the best results in the best view', async () => {
@@ -88,7 +88,7 @@ describe('GroupProgressGridComponent attempt view', () => {
     clickButton('Export as CSV');
     clickButton('Export as zip');
     expect(getCSVData).toHaveBeenCalledWith('g1', 'user', [ 'root' ], 'best');
-    expect(getGroupResultsToken).toHaveBeenCalledWith('g1', [ 'root' ], 'best');
+    expect(requestExport).toHaveBeenCalledWith('tok', 'g1', [ 'root' ], 'best');
   });
 
   const openTaskCellDetail = (): Element | null => {

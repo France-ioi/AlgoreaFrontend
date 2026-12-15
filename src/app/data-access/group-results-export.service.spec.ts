@@ -50,13 +50,6 @@ describe('GroupResultsExportService', () => {
     expect(result).toEqual({ groupResultsToken: 'token-abc', expiresIn: 3600 });
   });
 
-  it('should request a first-attempt group-results-token', () => {
-    service.getGroupResultsToken('42', [ '210' ], 'first').subscribe();
-    httpTestingController
-      .expectOne(`${apiUrl}/groups/42/group-results-token?parent_item_ids=210&attempt_view=first`)
-      .flush({ success: true, message: 'ok', data: { group_results_token: 'token-abc', expires_in: 3600 } });
-  });
-
   it('should POST group-results-exports with the group results token', () => {
     let result: { exportId: string, expiresAt: number } | undefined;
 
@@ -71,6 +64,22 @@ describe('GroupResultsExportService', () => {
     req.flush({ export_id: 'exp-1', expires_at: 1893456000000 });
 
     expect(result).toEqual({ exportId: 'exp-1', expiresAt: 1893456000000 });
+  });
+
+  it('should request a first-attempt export in the group-results-exports body', () => {
+    service.requestExport('group-token', '42', [ '210' ], 'first').subscribe();
+
+    const req = httpTestingController.expectOne(`${slsApiUrl}/group-results-exports`);
+    expect(req.request.body).toEqual({ group_id: '42', parent_item_ids: [ '210' ], attempt_view: 'first' });
+    req.flush({ export_id: 'exp-1', expires_at: 1893456000000 });
+  });
+
+  it('should not send the attempt view in the group-results-exports body for a best export', () => {
+    service.requestExport('group-token', '42', [ '210' ], 'best').subscribe();
+
+    const req = httpTestingController.expectOne(`${slsApiUrl}/group-results-exports`);
+    expect(req.request.body).toEqual({ group_id: '42', parent_item_ids: [ '210' ] });
+    req.flush({ export_id: 'exp-1', expires_at: 1893456000000 });
   });
 
   it('should GET download-url with the identity token and encode the export id', () => {

@@ -32,10 +32,10 @@ export class GroupProgressGridZipExportService {
 
     this.isFetching.set(true);
     this.groupResultsExportService
-      .getGroupResultsToken(groupId, [ parentItemId ], attemptView)
+      .getGroupResultsToken(groupId, [ parentItemId ])
       .pipe(
         switchMap(({ groupResultsToken }) =>
-          this.groupResultsExportService.requestExport(groupResultsToken, groupId, [ parentItemId ])
+          this.groupResultsExportService.requestExport(groupResultsToken, groupId, [ parentItemId ], attemptView)
         ),
         tap(() => {
           this.actionFeedbackService.success(
