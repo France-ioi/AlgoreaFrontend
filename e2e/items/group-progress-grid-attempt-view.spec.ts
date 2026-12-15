@@ -5,11 +5,10 @@ import { rootItemId } from './create-item-fixture';
 
 /*
  * Covers the frontend side of the first-attempt view of the progress grid (France-ioi/AlgoreaFrontend#2408):
- * the control, the URL query parameter and the `attempt_view=first` parameter of the progress request.
+ * the control, the URL query parameter, the `attempt_view=first` parameter of the progress request and the display
+ * of its response (the participants of a new chapter have no attempt, so their `attempt_id` is null).
  *
- * It does not assert first-attempt scores: they are computed by the backend (France-ioi/AlgoreaBackend#1469),
- * which is not deployed on the dev backend yet, so dev ignores `attempt_view` and answers with best results.
- * Once it is deployed, a check of the first-attempt scores of a participant with several attempts can be added here.
+ * It does not assert first-attempt scores: they are computed and tested by the backend (France-ioi/AlgoreaBackend#1469).
  *
  * The items are created by the tester user (so it owns and can watch them) rather than taken from the shared dev
  * data, so that whether they allow multiple attempts does not depend on someone else's edits.
@@ -101,6 +100,11 @@ test.describe('progress grid attempt view', () => {
         await firstRequest;
         await expect(page).toHaveURL(/[?&]attemptView=first(&|$)/);
         await expect(attemptViewControl(page).locator('.tabs-item.active')).toHaveText('First attempt only');
+      });
+
+      await test.step('displays the first-attempt progress, including participants without any attempt', async () => {
+        await expect(page.locator('alg-group-progress-grid table')).toBeVisible();
+        await expect(page.getByText('Error while loading the data')).toHaveCount(0);
       });
     });
   });

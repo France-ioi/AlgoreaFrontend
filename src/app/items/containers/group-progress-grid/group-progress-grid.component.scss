@@ -1,10 +1,5 @@
 @use 'src/assets/scss/functions';
 
-.attempt-view-control {
-  max-width: functions.toRem(896);
-  margin: 0 auto functions.toRem(32);
-}
-
 .loader {
   width: 100%;
   display: flex;

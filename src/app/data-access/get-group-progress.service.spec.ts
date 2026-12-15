@@ -26,7 +26,7 @@ describe('GetGroupProgressService', () => {
   });
 
   it('requests the first-attempt user progress and decodes the attempt of each cell', () => {
-    let attemptIds: (string | undefined)[] | undefined;
+    let attemptIds: (string | null | undefined)[] | undefined;
     service.getUsersProgress('42', [ '210' ], { attemptView: 'first' }).subscribe(progress => {
       attemptIds = progress.map(p => p.attemptId);
     });
@@ -37,6 +37,19 @@ describe('GetGroupProgressService', () => {
       score: 50, submissions: 1, time_spent: 10, validated: false,
     } ]);
     expect(attemptIds).toEqual([ '7' ]);
+  });
+
+  it('decodes the first-attempt user progress of cells without any attempt', () => {
+    let attemptIds: (string | null | undefined)[] | undefined;
+    service.getUsersProgress('42', [ '210' ], { attemptView: 'first' }).subscribe(progress => {
+      attemptIds = progress.map(p => p.attemptId);
+    });
+
+    httpTestingController.expectOne(`${apiUrl}/groups/42/user-progress?parent_item_ids=210&attempt_view=first`).flush([ {
+      group_id: '1', item_id: '210', participant_id: null, attempt_id: null, hints_requested: 0, latest_activity_at: null,
+      score: 0, submissions: 0, time_spent: 0, validated: false,
+    } ]);
+    expect(attemptIds).toEqual([ null ]);
   });
 
   it('omits attempt_view in best mode', () => {

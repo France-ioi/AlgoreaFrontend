@@ -23,7 +23,7 @@ export type GroupProgresses = z.infer<typeof groupProgressesSchema>;
 
 const participantProgressesSchema = z.array(
   z.object({
-    attemptId: z.string().optional(), // only in the first-attempt view
+    attemptId: z.string().nullish(), // only in the first-attempt view, null when the participant has no first attempt
     groupId: z.string(),
     hintsRequested: z.number(),
     itemId: z.string(),
