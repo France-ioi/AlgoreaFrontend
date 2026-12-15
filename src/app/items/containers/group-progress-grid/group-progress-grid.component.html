@@ -5,9 +5,9 @@
 @if (canChooseAttemptView()) {
   <div class="attempt-view-control" data-testid="attempt-view-control">
     <alg-selection [items]="attemptViewOptions"
-      [selected]="selectedAttemptViewIndex()"
+      [selected]="gridAttemptView.selectedIndex()"
       type="square"
-      (change)="onAttemptViewChange($event)"
+      (change)="gridAttemptView.select($event)"
      />
   </div>
 }
