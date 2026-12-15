@@ -72,7 +72,6 @@ export class HistoryMode {
 
   constructor(private readonly choice: HistoryModeChoice) {}
 
-  /** Recompute from the current item, attempt, observation, loaded task, and activity log. */
   follow(input: HistoryModeInput): HistoryUpdate {
     return this.view(input, this.step(input, this.mode()));
   }
@@ -81,7 +80,7 @@ export class HistoryMode {
   choose(next: HistoryViewMode, input: HistoryModeInput): HistoryUpdate {
     if (next === this.mode()) return this.unchanged(input);
     this.choice.remember(this.memory.seenNavigationKey, next);
-    return this.view(input, this.explicit(next, this.editsAttemptId(input), input));
+    return this.view(input, this.explicitStep(next, this.editsAttemptId(input), input));
   }
 
   /**
@@ -115,11 +114,11 @@ export class HistoryMode {
     if (input.observingGroup) return this.eventsOnly(input.navigationKey, mode, true);
     const editsAttemptId = this.editsAttemptId(input);
     if (input.navigationKey !== this.memory.seenNavigationKey) {
-      return this.onNavigation(input, editsAttemptId);
+      return this.onNavigation(input, editsAttemptId, mode);
     }
-    if (input.loaded?.savesEditorHistory === false) return this.noEditorHistory(input, mode);
+    if (input.loaded?.savesEditorHistory === false) return this.noEditorHistory(input, mode, false);
     if (this.memory.userChoseEventsOnly) return { type: 'none' };
-    if (!this.canShow(editsAttemptId, input)) return this.whileEditsUnavailable(editsAttemptId);
+    if (!this.canShowEventsAndEdits(editsAttemptId, input)) return this.whileEditsUnavailable(editsAttemptId);
     this.memory.pendingEditsLoad = false;
     this.memory.awaitingEditsAttempt = false;
     if (mode !== 'events_and_edits') return { type: 'apply', mode: 'events_and_edits', clearExpansions: false };
@@ -130,16 +129,16 @@ export class HistoryMode {
   private eventsOnly(nav: string, mode: HistoryViewMode, forgetPreviousChoice: boolean): HistoryStep {
     const navChanged = nav !== this.memory.seenNavigationKey;
     this.memory.seenNavigationKey = nav;
-    this.memory.userChoseEventsOnly = false;
-    this.memory.pendingEditsLoad = false;
-    this.memory.awaitingEditsAttempt = false;
-    // Only to forget a choice taken for the previous navigation: a group never applies one.
-    if (forgetPreviousChoice && navChanged) this.choice.recall(nav);
+    this.clearEditsWait();
+    // A group never applies a choice. Drop it, including one stored for the previous navigation.
+    if (forgetPreviousChoice && navChanged) this.choice.drop();
     return navChanged || mode !== 'events' ? { type: 'apply', mode: 'events', clearExpansions: true } : { type: 'none' };
   }
 
-  private onNavigation(input: HistoryModeInput, editsAttemptId: string | undefined): HistoryStep {
+  private onNavigation(input: HistoryModeInput, editsAttemptId: string | undefined, mode: HistoryViewMode): HistoryStep {
     this.memory.seenNavigationKey = input.navigationKey;
+    // A task with no editor history wins over a load that is still waiting on the attempt URL.
+    if (input.loaded?.savesEditorHistory === false) return this.noEditorHistory(input, mode, true);
     if (this.memory.pendingEditsLoad) {
       // Attempt URL changed while loading the edits attempt — keep waiting, and keep the choice.
       this.memory.userChoseEventsOnly = false;
@@ -147,22 +146,20 @@ export class HistoryMode {
       return { type: 'apply', mode: 'events_and_edits', clearExpansions: true };
     }
     const remembered = this.choice.recall(input.navigationKey);
-    if (remembered === 'events_and_edits' && input.loaded?.savesEditorHistory === false) this.choice.drop();
-    if (remembered === 'events' || (remembered === 'events_and_edits' && input.loaded?.savesEditorHistory !== false)) {
-      return this.explicit(remembered, editsAttemptId, input);
-    }
-    this.memory.userChoseEventsOnly = false;
-    this.memory.awaitingEditsAttempt = false;
+    if (remembered) return this.explicitStep(remembered, editsAttemptId, input);
+    this.clearEditsWait();
     return { type: 'apply', mode: this.initialMode(editsAttemptId, input), clearExpansions: true };
   }
 
-  /** `savesEditorHistory === false` forces Events only and clears a pending load. An edits choice does not survive. */
-  private noEditorHistory(input: HistoryModeInput, mode: HistoryViewMode): HistoryStep {
-    if (this.choice.recall(input.navigationKey) === 'events_and_edits') this.choice.drop();
-    this.memory.userChoseEventsOnly = false;
-    this.memory.pendingEditsLoad = false;
-    this.memory.awaitingEditsAttempt = false;
-    return mode === 'events' ? { type: 'none' } : { type: 'apply', mode: 'events', clearExpansions: false };
+  /**
+   * `savesEditorHistory === false` forces Events only and clears a pending load.
+   * An Events & Edits choice does not survive. Navigation clears expansions; a later metadata read does not.
+   */
+  private noEditorHistory(input: HistoryModeInput, mode: HistoryViewMode, navigationChanged: boolean): HistoryStep {
+    this.dropEditsChoice(input.navigationKey);
+    this.clearEditsWait();
+    if (!navigationChanged && mode === 'events') return { type: 'none' };
+    return { type: 'apply', mode: 'events', clearExpansions: navigationChanged };
   }
 
   private whileEditsUnavailable(editsAttemptId: string | undefined): HistoryStep {
@@ -177,13 +174,13 @@ export class HistoryMode {
    */
   private initialMode(editsAttemptId: string | undefined, input: HistoryModeInput): HistoryViewMode {
     if (input.observedUserId || input.observingGroup) return 'events';
-    return this.canShow(editsAttemptId, input) ? 'events_and_edits' : 'events';
+    return this.canShowEventsAndEdits(editsAttemptId, input) ? 'events_and_edits' : 'events';
   }
 
   /** A mode picked by the user, now or earlier under the same navigation. */
-  private explicit(next: HistoryViewMode, editsAttemptId: string | undefined, input: HistoryModeInput): HistoryStep {
+  private explicitStep(next: HistoryViewMode, editsAttemptId: string | undefined, input: HistoryModeInput): HistoryStep {
     this.memory.userChoseEventsOnly = next === 'events';
-    if (next === 'events' || this.canShow(editsAttemptId, input)) {
+    if (next === 'events' || this.canShowEventsAndEdits(editsAttemptId, input)) {
       this.memory.pendingEditsLoad = false;
       this.memory.awaitingEditsAttempt = false;
       return { type: 'apply', mode: next, clearExpansions: true };
@@ -198,7 +195,7 @@ export class HistoryMode {
    * Own: the signed-in user's task is loaded on that attempt with editor history.
    * Observer: the loaded task must be the observed user's (an own-token iframe does not count).
    */
-  private canShow(editsAttemptId: string | undefined, input: HistoryModeInput): boolean {
+  private canShowEventsAndEdits(editsAttemptId: string | undefined, input: HistoryModeInput): boolean {
     const loaded = input.loaded;
     if (!editsAttemptId || !loaded || loaded.savesEditorHistory !== true) return false;
     if (loaded.attemptId !== editsAttemptId) return false;
@@ -230,6 +227,16 @@ export class HistoryMode {
         this.mode.set('events_and_edits');
         return this.update(input, 'events_and_edits', false, null, 'edits', false);
     }
+  }
+
+  private dropEditsChoice(navigationKey: string): void {
+    if (this.choice.recall(navigationKey) === 'events_and_edits') this.choice.drop();
+  }
+
+  private clearEditsWait(): void {
+    this.memory.userChoseEventsOnly = false;
+    this.memory.pendingEditsLoad = false;
+    this.memory.awaitingEditsAttempt = false;
   }
 
   private unchanged(input: HistoryModeInput): HistoryUpdate {
