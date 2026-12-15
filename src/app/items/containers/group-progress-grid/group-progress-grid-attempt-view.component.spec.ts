@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { throwError } from 'rxjs';
 import { GroupProgressGridComponent } from './group-progress-grid.component';
 import { bothProgress, GroupProgressGridSetup, result, setupGroupProgressGrid } from './group-progress-grid.harness.spec';
 
@@ -28,6 +29,18 @@ describe('GroupProgressGridComponent attempt view', () => {
     await setup({ allowsMultipleAttempts: true, progress: [], users: [] });
     expect(attemptViewControlOptions().map(option => (option.textContent ?? '').trim()))
       .toEqual([ 'All attempts (best)', 'First attempt only' ]);
+  });
+
+  it('shows a compact attempt view control next to the export buttons', async () => {
+    await setup({ allowsMultipleAttempts: true, progress: bothProgress });
+    const control = el.querySelector('.operations [data-testid="attempt-view-control"]');
+    expect(control?.classList).toContain('small');
+  });
+
+  it('keeps the attempt view control when the progress fails to load, so that the view can be changed back', async () => {
+    await setup({ allowsMultipleAttempts: true, progress: throwError(() => new Error('decode')), initialUrl: '/?attemptView=first' });
+    expect(el.textContent).toContain('Error while loading the data');
+    expect(attemptViewControlOptions().length).toBe(2);
   });
 
   it('hides the attempt view control on an item not allowing multiple attempts', async () => {
