@@ -124,7 +124,7 @@ describe('GroupAccessGrants', () => {
   });
 
   describe('editorParams', () => {
-    it('opens a hidden item without loading it, with no giver permissions and Can enter always shown', () => {
+    it('opens a hidden item without loading it, with no current-user permissions and Can enter always shown', () => {
       let params: PermissionsEditDialogParams | undefined;
       grants.editorParams(grant).subscribe(p => params = p);
 
@@ -144,7 +144,7 @@ describe('GroupAccessGrants', () => {
   });
 
   describe('newGrantEditorParams', () => {
-    it('makes the current group both the giver and the receiver of a grant on the loaded item', () => {
+    it('makes the current group both the source group and the receiver of a grant on the loaded item', () => {
       let params: PermissionsEditDialogParams | undefined;
       grants.newGrantEditorParams({ id: '1', name: 'Class' }, '10').subscribe(p => params = p);
 

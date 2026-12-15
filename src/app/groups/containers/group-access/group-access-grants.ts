@@ -34,6 +34,11 @@ export function hiddenItemTitle(itemId: string): string {
 /** `wholeGroup`: grants whose receiver is the group or an ancestor. `descendants`: grants whose receiver is a descendant. */
 export type GrantSection = 'wholeGroup' | 'descendants';
 
+export interface GrantLists {
+  wholeGroup$: Observable<FetchState<GrantItemGroup[]>>,
+  descendants$: Observable<FetchState<GrantItemGroup[]>>,
+}
+
 /** Grant rules of the group Access page. Provide it on the page component. */
 @Injectable()
 export class GroupAccessGrants {
@@ -52,7 +57,7 @@ export class GroupAccessGrants {
     });
   }
 
-  lists(group$: Observable<Pick<Group, 'id'>>): Record<`${GrantSection}$`, Observable<FetchState<GrantItemGroup[]>>> {
+  lists(group$: Observable<Pick<Group, 'id'>>): GrantLists {
     return {
       wholeGroup$: this.sectionState(group$, 'wholeGroup'),
       descendants$: this.sectionState(group$, 'descendants'),
@@ -77,7 +82,7 @@ export class GroupAccessGrants {
     );
   }
 
-  /** Parameters of the permission editor for an existing grant. Loads the giver's permissions on the item when it is visible. */
+  /** Parameters of the permission editor for an existing grant. Loads the current user's permissions on the item when it is visible. */
   editorParams(grant: GrantedPermission): Observable<PermissionsEditDialogParams> {
     const { item } = grant;
     if (item.string === undefined) {
