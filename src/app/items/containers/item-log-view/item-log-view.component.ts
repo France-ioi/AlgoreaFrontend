@@ -37,17 +37,13 @@ import { HistoryListRow, activityLogsToEventRows } from './history-list-merge';
 import { checkpointCaption, editCaption } from './history-checkpoint-caption';
 import { editSpanLine, HistoryDisplayRow, insertExpandedEdits } from './history-list-edits';
 import { HistoryCheckpointExpansion } from './history-checkpoint-expansion';
-import { HistoryModeActions, HistoryModeMemory, chooseHistoryMode, followHistoryMode } from './history-mode-sync';
+import { HistoryMode, HistoryModeInput, HistoryUpdate } from './history-mode';
 import { HistoryEditsFacade } from './history-edits-facade';
 import { fetchAllActivityLog, fetchAttemptActivityLog$ } from './history-edits-load';
 import { historyEditsPageSize } from './history-edits-pager';
 import { HistoryLogColumn, historyLogColumns } from './history-log-columns';
-import {
-  attemptNumberForLabel, HistoryViewMode, historyModeOptions, isObservingGroup,
-  newestActivityLogAttemptId, observerEditsAttemptId,
-  shouldShowHistoryModeSelection,
-} from './history-view-mode';
-import { HistoryTaskLoadRequest, historyTaskLoadFor } from '../../services/history-task-load.request';
+import { attemptNumberForLabel, historyModeOptions, newestActivityLogAttemptId } from './history-view-mode';
+import { HistoryTaskLoad, HistoryTaskLoadRequest, historyTaskLoadFor } from '../../services/history-task-load.request';
 import { HistoryRestoreRequest } from '../../services/history-restore.request';
 import { HistoryModeChoice } from '../../services/history-mode-choice';
 import { canCurrentUserWatchAnswers } from 'src/app/items/models/item-watch-permission';
@@ -77,6 +73,7 @@ export class ItemLogViewComponent {
   private historyTaskLoad = inject(HistoryTaskLoadRequest, { optional: true });
   private restoreRequest = inject(HistoryRestoreRequest, { optional: true });
   private modeChoice = inject(HistoryModeChoice, { optional: true }) ?? new HistoryModeChoice();
+  private readonly history = new HistoryMode(this.modeChoice);
   private destroyRef = inject(DestroyRef);
 
   itemData = input.required<ItemData>();
@@ -99,13 +96,7 @@ export class ItemLogViewComponent {
   private readonly loadedTask$ = this.loadedTaskRegistry?.snapshot$ ?? of(null);
   readonly loadedTask = toSignal(this.loadedTask$, { initialValue: null });
 
-  readonly mode = signal<HistoryViewMode>('events');
-  private readonly modeMemory: HistoryModeMemory = {
-    userChoseEventsOnly: false,
-    seenNavigationKey: '',
-    pendingEditsLoad: false,
-    awaitingEditsAttempt: false,
-  };
+  readonly mode = this.history.mode;
   readonly expansion = new HistoryCheckpointExpansion();
   private readonly editsReload$ = new Subject<void>();
   readonly editsState = signal<FetchState<HistoryListRow[]>>(fetchingState());
@@ -144,7 +135,10 @@ export class ItemLogViewComponent {
   private readonly observedGroupForMode = computed(() =>
     this.itemData().route.observedGroup ?? this.observedGroupRoute()
   );
-  private readonly observingGroup = computed(() => isObservingGroup(this.observedGroupForMode()));
+  private readonly observingGroup = computed(() => {
+    const observed = this.observedGroupForMode();
+    return !!observed && !isUser(observed);
+  });
 
   datapager = new DataPager({
     fetch: (pageSize, latestRow?: ActivityLogs[number]): Observable<ActivityLogs> =>
@@ -170,19 +164,20 @@ export class ItemLogViewComponent {
   );
 
   /**
-   * Attempt whose editor history the Events & Edits option refers to.
-   * Own: URL attempt. Observer: loaded observed task, else newest activity-log row.
+   * Newest activity-log attempt while observing a user. Own History does not read the log, so a new
+   * log page does not recompute the edits attempt or reload Events & Edits.
    */
-  readonly editsAttemptId = computed((): string | undefined => {
-    const observedUserId = this.observedUserId();
-    if (!observedUserId) return this.itemData().route.attemptId;
-    const logRows = this.eventsListState().data ?? [];
-    return observerEditsAttemptId(
-      this.loadedTask(),
-      observedUserId,
-      newestActivityLogAttemptId(logRows),
-    );
+  private readonly observerLogAttemptId = computed((): string | undefined => {
+    if (!this.observedUserId()) return undefined;
+    return newestActivityLogAttemptId(this.eventsListState().data ?? []);
   });
+  private readonly itemType = computed(() => this.itemData().item.type);
+  private readonly urlAttemptId = computed(() => this.itemData().route.attemptId);
+  private readonly canWatchAnswers = computed(() => canCurrentUserWatchAnswers(this.itemData().item));
+
+  /** Attempt whose editor history Events & Edits refers to. The rule lives in `HistoryMode`. */
+  readonly editsAttemptId = computed(() => this.history.editsAttemptId(this.historyInput()));
+  readonly showModeSelection = computed(() => this.history.controlVisible(this.historyInput()));
 
   /** Whether a checkpoint/history-element button opens the task read-only ("Show") rather than editable ("Restore"). */
   readonly restoreOpensReadOnly = computed(() => {
@@ -191,15 +186,6 @@ export class ItemLogViewComponent {
     return opensTaskReadOnly({}, historyTaskLoadFor(this.editsAttemptId() ?? '', this.observedUserId()), submissionsClosed);
   });
 
-  readonly showModeSelection = computed(() =>
-    shouldShowHistoryModeSelection(
-      this.itemData().item.type,
-      this.observedGroupForMode(),
-      canCurrentUserWatchAnswers(this.itemData().item),
-      this.editsAttemptId(),
-      this.loadedTask(),
-    )
-  );
   readonly modeOptions = computed(() =>
     historyModeOptions(attemptNumberForLabel(this.itemData().results, this.editsAttemptId()))
   );
@@ -239,22 +225,15 @@ export class ItemLogViewComponent {
     });
 
     effect(() => {
-      const nav = this.navigationKey();
-      const loaded = this.loadedTask();
-      const editsAttemptId = this.editsAttemptId();
-      const observedUserId = this.observedUserId();
-      const observingGroup = this.observingGroup();
-      untracked(() => followHistoryMode(
-        this.modeMemory,
-        this.modeChoice,
-        nav,
-        editsAttemptId,
-        loaded,
-        observedUserId,
-        observingGroup,
-        this.mode(),
-        this.modeActions(observedUserId),
-      ));
+      // Answer-watch permission only hides the control, so it is read inside historyInput, untracked.
+      this.itemType();
+      this.navigationKey();
+      this.urlAttemptId();
+      this.loadedTask();
+      this.observedUserId();
+      this.observingGroup();
+      this.observerLogAttemptId();
+      untracked(() => this.applyHistoryUpdate(this.history.follow(this.historyInput())));
     });
 
     this.editsReload$.pipe(
@@ -282,17 +261,7 @@ export class ItemLogViewComponent {
   onModeChange(index: number): void {
     const option = this.modeOptions()[index];
     if (!option) return;
-    const observedUserId = this.observedUserId();
-    chooseHistoryMode(
-      this.modeMemory,
-      this.modeChoice,
-      this.mode(),
-      option.value,
-      this.editsAttemptId(),
-      this.loadedTask(),
-      observedUserId,
-      this.modeActions(observedUserId),
-    );
+    this.applyHistoryUpdate(this.history.choose(option.value, this.historyInput()));
   }
 
   toggleCheckpoint(row: HistoryListRow & { kind: 'checkpoint' }): void {
@@ -303,8 +272,7 @@ export class ItemLogViewComponent {
   onRestore(elementId: number): void {
     const attemptId = this.editsAttemptId() ?? this.itemData().route.attemptId;
     if (!attemptId) return;
-    const observedUserId = this.observedUserId();
-    this.requestTaskLoad(attemptId, observedUserId);
+    this.requestTaskLoad(historyTaskLoadFor(attemptId, this.observedUserId()));
     this.restoreRequest?.queue(elementId, attemptId);
     const route = this.itemData().route.attemptId === attemptId
       ? this.itemData().route
@@ -347,36 +315,48 @@ export class ItemLogViewComponent {
   readonly activityRowMark = activityRowMark;
   readonly editCaption = editCaption;
 
-  private modeActions(observedUserId: string | null): HistoryModeActions {
+  private historyInput(): HistoryModeInput {
     return {
-      clearExpansions: () => this.expansion.clear(),
-      applyMode: next => this.applyMode(next),
-      showEditsLoading: (): void => {
-        this.mode.set('events_and_edits');
-        this.editsState.set(fetchingState());
-      },
-      loadTask: attemptId => this.requestTaskLoad(attemptId, observedUserId),
-      reload: () => this.editsReload$.next(),
+      itemType: this.itemType(),
+      navigationKey: this.navigationKey(),
+      urlAttemptId: this.urlAttemptId(),
+      loaded: this.loadedTask(),
+      observedUserId: this.observedUserId(),
+      observingGroup: this.observingGroup(),
+      canWatchAnswers: this.canWatchAnswers(),
+      newestLogAttemptId: this.observerLogAttemptId(),
     };
   }
 
-  private applyMode(next: HistoryViewMode): void {
-    this.mode.set(next);
-    if (next === 'events') this.resetRows();
-    else this.editsReload$.next();
+  private applyHistoryUpdate(update: HistoryUpdate): void {
+    if (update.clearExpansions) this.expansion.clear();
+    switch (update.rows) {
+      case 'events':
+        this.resetRows();
+        break;
+      case 'loading':
+        this.editsState.set(fetchingState());
+        break;
+      case 'edits':
+        this.editsReload$.next();
+        break;
+      case 'unchanged':
+        break;
+    }
+    if (update.taskLoad) this.requestTaskLoad(update.taskLoad);
   }
 
   /**
    * Ask the item host to mount the attempt. When observing a user, load their attempt read-only
    * (observed-user token). Aligns the URL attempt first when it differs from the edits attempt.
    */
-  private requestTaskLoad(attemptId: string, observedUserId: string | null): void {
-    if (this.itemData().route.attemptId !== attemptId) {
-      this.itemRouter.navigateTo(itemRouteWith(this.itemData().route, { attemptId }), {
+  private requestTaskLoad(load: HistoryTaskLoad): void {
+    if (this.itemData().route.attemptId !== load.attemptId) {
+      this.itemRouter.navigateTo(itemRouteWith(this.itemData().route, { attemptId: load.attemptId }), {
         page: [ 'history' ],
         useCurrentObservation: true,
       });
     }
-    this.historyTaskLoad?.request(historyTaskLoadFor(attemptId, observedUserId));
+    this.historyTaskLoad?.request(load);
   }
 }
