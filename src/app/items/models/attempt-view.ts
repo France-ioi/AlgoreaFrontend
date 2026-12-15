@@ -6,8 +6,11 @@ import { HttpParams } from '@angular/common/http';
  */
 export type AttemptView = 'best' | 'first';
 
-/** Name of the query parameter carrying the mode, both in the frontend URL and in the backend progress calls. */
+/** Name of the frontend URL query parameter carrying the mode (the backend uses `attemptViewApiParam`). */
 export const attemptViewUrlParam = 'attemptView';
+
+/** Name of the query parameter carrying the mode in the backend progress and export calls. */
+export const attemptViewApiParam = 'attempt_view';
 
 export function parseAttemptView(value: string | null): AttemptView {
   return value === 'first' ? 'first' : 'best';
@@ -15,5 +18,5 @@ export function parseAttemptView(value: string | null): AttemptView {
 
 /** The backend defaults to the best view, so the parameter is only sent for the first-attempt view. */
 export function withAttemptViewParam(params: HttpParams, attemptView: AttemptView | undefined): HttpParams {
-  return attemptView === 'first' ? params.set('attempt_view', 'first') : params;
+  return attemptView === 'first' ? params.set(attemptViewApiParam, 'first') : params;
 }
