@@ -57,8 +57,7 @@
       }
       @if (progressData(); as progressData) {
         @if (progressData.colItem.fullRoute; as fullRoute) {
-          @if (progress.type === 'user' && progressData.colItem.type === 'Task' && progressData.progress.submissions > 0
-            && progressData.attemptView !== 'first') {
+          @if (canViewAnswer()) {
             @if (currentUser$ | async; as currentUser) {
               <div
                 class="view-answer-section"

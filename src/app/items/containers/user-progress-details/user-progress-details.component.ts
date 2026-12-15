@@ -63,6 +63,13 @@ export class UserProgressDetailsComponent {
   readonly editPermissions = output<void>();
 
   readonly progress = computed(() => this.progressData()?.progress);
+  readonly canViewAnswer = computed(() => {
+    const progressData = this.progressData();
+    return progressData?.progress.type === 'user'
+      && progressData.colItem.type === 'Task'
+      && progressData.progress.submissions > 0
+      && progressData.attemptView !== 'first';
+  });
 
   currentUser$ = this.userSessionService.userProfile$;
   private readonly observedGroupInfo = this.store.selectSignal(fromObservation.selectObservedGroupInfo);
