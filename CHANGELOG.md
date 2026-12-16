@@ -1,6 +1,11 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [v2.99.0](https://github.com/France-ioi/AlgoreaFrontend/compare/v2.98.0...v2.99.0) - 2026-12-16
+
+- group progress: choose between "All attempts (best)" and "First attempt only" on items allowing multiple attempts; the grid, the details and the CSV/ZIP exports follow the choice, which is kept in the URL (first-attempt scores require a backend supporting `attempt_view`)
+- group progress: hide View answer in the first-attempt view
+
 ## [v2.98.0](https://github.com/France-ioi/AlgoreaFrontend/compare/v2.97.2...v2.98.0) - 2026-12-10
 
 - group Access: list membership grants for the whole group and for descendants, with edit when the manager can grant
