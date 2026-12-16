@@ -5,7 +5,7 @@ description: Cut a new AlgoreaFrontend release - changelog entry from merged PRs
 
 # Release
 
-Run every step in order in the same turn. Write the changelog, commit it, push the tag and `master`, and create the GitHub release. Report the version, entries, and release URL when the release exists.
+Run every step in order. Write the changelog, wait for the user's confirmation (step 6), then commit it, push the tag and `master`, and create the GitHub release. Report the version, entries, and release URL when the release exists.
 
 A **stop** ends the run: report the reason, and leave anything not yet committed, pushed, or published as it is.
 
@@ -71,7 +71,17 @@ Insert the new section right after the `# Changelog` header and its subtitle lin
 
 Leave the rest of the file untouched. The date is today.
 
-## 6. Commit, tag and push
+## 6. Get confirmation
+
+Show the user the new version, the bump reason (and any major-bump note from step 4), and the new changelog section, then end the turn and wait for their reply. Nothing is committed, tagged, pushed or published before the user explicitly approves this proposal.
+
+- Approval: continue with step 7.
+- Requested changes: edit `CHANGELOG.md` and ask again.
+- Refusal: stop, leaving the `CHANGELOG.md` edit uncommitted.
+
+Skip this step only when the user's request explicitly says to release without confirmation (for example "release without asking").
+
+## 7. Commit, tag and push
 
 Run, with the real version:
 
@@ -83,7 +93,7 @@ This commits the changelog, creates the annotated tag, and pushes the tag and `m
 
 Done when `HEAD` is the release commit, `git ls-remote --tags origin vX.Y.Z` shows the tag, and `master` is pushed.
 
-## 7. GitHub release
+## 8. GitHub release
 
 The tag triggers CI (build, upload of the versioned assets and Sentry sourcemaps, ops notification). CI does not create the GitHub release; this step does, without waiting for CI. Confirm the tag is on `origin`, write the new section's bullets to the notes file, and create the release only when that file is non-empty:
 
