@@ -17,7 +17,7 @@ import { DataPager } from 'src/app/utils/data-pager';
 import { mapToFetchState, readyData } from 'src/app/utils/operators/state';
 import { FetchState } from 'src/app/utils/state';
 import { canCurrentUserGivePermToItem } from 'src/app/items/models/item-permissions';
-import { itemRoute, itemRouteWith } from 'src/app/models/routing/item-route';
+import { itemRouteWith } from 'src/app/models/routing/item-route';
 import { selectObservedGroupRouteAsItemRouteParameter } from 'src/app/models/routing/item-route-observation-selector';
 import { Store } from '@ngrx/store';
 import { ItemRouter } from 'src/app/models/routing/item-router';
@@ -40,11 +40,11 @@ import { CdkMenu, CdkMenuTrigger } from '@angular/cdk/menu';
 import { Dialog } from '@angular/cdk/dialog';
 import { TooltipDirective } from 'src/app/ui-components/tooltip/tooltip.directive';
 import { UserLinkWithActionsComponent } from 'src/app/ui-components/user-link-with-actions/user-link-with-actions.component';
-import { typeCategoryOfItem } from 'src/app/items/models/item-type';
 import { RawGroupRoute, rawGroupRoute } from 'src/app/models/routing/group-route';
 import { canListGroupProgressGridChildren, getGroupProgressGridColumns } from './group-progress-grid-columns';
 import { groupProgressDetailMenuPositions } from './group-progress-grid-menu-positions';
 import { getRowsWithProgress } from './group-progress-grid-data';
+import { progressDetailOf } from './group-progress-grid-detail';
 import { APPCONFIG } from 'src/app/config';
 import { GroupProgressGridCsvExportService } from './group-progress-grid-csv-export.service';
 import { GroupProgressGridZipExportService } from './group-progress-grid-zip-export.service';
@@ -54,6 +54,8 @@ import {
   triggerGroupProgressZipExport,
 } from './group-progress-grid-zip-export.utils';
 import { DataColumn, DataRow, ProgressDataDialog } from './group-progress-grid.types';
+import { SelectionComponent } from 'src/app/ui-components/selection/selection.component';
+import { attemptViewOptions, gridAttemptView } from './group-progress-grid-attempt-view';
 
 export type { Progress } from './group-progress-grid.types';
 
@@ -80,6 +82,7 @@ export type { Progress } from './group-progress-grid.types';
     CdkMenu,
     TooltipDirective,
     UserLinkWithActionsComponent,
+    SelectionComponent,
   ]
 })
 export class GroupProgressGridComponent {
@@ -97,7 +100,6 @@ export class GroupProgressGridComponent {
   private itemRouter = inject(ItemRouter);
   private dialogService = inject(Dialog);
   private destroyRef = inject(DestroyRef);
-
   readonly group = input.required<Group>();
   readonly itemData = input.required<ItemData>();
 
@@ -114,6 +116,11 @@ export class GroupProgressGridComponent {
     canCurrentUserGrantGroupAccess(this.group())
     && canCurrentUserGivePermToItem(this.itemData().item)
   );
+
+  readonly canChooseAttemptView = computed(() => this.itemData().item.allowsMultipleAttempts);
+  readonly attemptViewOptions = attemptViewOptions;
+  readonly gridAttemptView = gridAttemptView(this.canChooseAttemptView);
+  readonly attemptView = this.gridAttemptView.attemptView;
 
   readonly childrenListingSkipped = computed(() => !canListGroupProgressGridChildren(this.itemData()));
 
@@ -140,6 +147,7 @@ export class GroupProgressGridComponent {
         groupId: this.group().id,
         filter: this.currentFilter(),
         pageSize: this.pageSizesForFilter(this.currentFilter()).default,
+        attemptView: this.attemptView(),
       },
     )),
     mapToFetchState({ resetter: this.refresh$ }),
@@ -167,6 +175,7 @@ export class GroupProgressGridComponent {
           filter: this.currentFilter(),
           fromId: latestRow?.id,
           pageSize,
+          attemptView: this.attemptView(),
         },
       );
     },
@@ -183,6 +192,7 @@ export class GroupProgressGridComponent {
     combineLatest([
       toObservable(this.group),
       toObservable(this.itemData),
+      toObservable(this.attemptView),
     ]).pipe(takeUntilDestroyed())
       .subscribe(([ group ]) => {
         this.fetchRows();
@@ -207,46 +217,15 @@ export class GroupProgressGridComponent {
     const progress = row.data[colIndex];
     if (!progress) throw new Error('Unexpected: progress data is missing');
     this.activeCell.set({ rowId: row.id, colIndex });
-    const itemData = this.itemData();
-    const group = this.group();
-    const attemptId = itemData.currentResult?.attemptId;
-    this.progressOverlay.set({
-      progress,
-      colItem: {
-        type: col.type,
-        // without an attempt, there is nothing to build the answer/history links from
-        fullRoute: attemptId ? itemRoute(
-          typeCategoryOfItem(col),
-          col.id,
-          {
-            path: [ ...itemData.route.path, ...(col.id !== itemData.route.id ? [ itemData.route.id ] : []) ],
-            ...col.id === itemData.route.id ? {
-              attemptId,
-            } : {
-              parentAttemptId: attemptId,
-            },
-            ...this.observedGroupRouteParam(),
-          }
-        ) : undefined,
-        permissions: col.permissions,
-      },
-      rowGroup: {
-        id: row.id,
-        isUser: this.currentFilter() === 'Users',
-      },
+    const { progressOverlay, progressDataDialog } = progressDetailOf(row, col, progress, {
+      itemData: this.itemData(),
+      sourceGroupName: this.group().name,
+      isUser: this.currentFilter() === 'Users',
+      attemptView: this.attemptView(),
+      observedGroupRouteParam: this.observedGroupRouteParam(),
     });
-    this.progressDataDialog.set({
-      item: {
-        id: col.id,
-        requiresExplicitEntry: col.requiresExplicitEntry,
-        string: {
-          title: col.title,
-        },
-      },
-      group: rawGroupRoute({ id: row.id, isUser: this.currentFilter() === 'Users' }),
-      groupName: row.header,
-      sourceGroupName: group.name,
-    });
+    this.progressOverlay.set(progressOverlay);
+    this.progressDataDialog.set(progressDataDialog);
   }
 
   hideProgressDetail(): void {
@@ -310,10 +289,10 @@ export class GroupProgressGridComponent {
   onCSVExport(): void {
     const group = this.group();
     const itemData = this.itemData();
-    this.csvExportService.export(group.id, itemData.item.id, this.currentFilter());
+    this.csvExportService.export(group.id, itemData.item.id, this.currentFilter(), this.attemptView());
   }
 
   onZipExport(): void {
-    triggerGroupProgressZipExport(this.zipExportService, this.group().id, this.itemData().item.id);
+    triggerGroupProgressZipExport(this.zipExportService, this.group().id, this.itemData().item.id, this.attemptView());
   }
 }

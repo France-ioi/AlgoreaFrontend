@@ -4,6 +4,42 @@
 
 @if (columns$ | async; as columnsState) {
   @if (rows$ | async; as rowsState) {
+    @let hasData = !rowsState.isError && !columnsState.isError
+      && !!rowsState.data && !!columnsState.data && rowsState.data.length > 0;
+    @if (canChooseAttemptView() || hasData) {
+      <div class="operations">
+        @if (canChooseAttemptView()) {
+          <alg-selection class="small"
+            data-testid="attempt-view-control"
+            [items]="attemptViewOptions"
+            [selected]="gridAttemptView.selectedIndex()"
+            (change)="gridAttemptView.select($event)"
+           />
+        }
+        @if (hasData) {
+          <button
+            alg-button
+            type="button"
+            icon="ph ph-file-csv"
+            (click)="onCSVExport()"
+            [disabled]="isCSVDataFetching()"
+            i18n
+          >Export as CSV</button>
+          @if (canExportZip()) {
+            <button
+              alg-button
+              type="button"
+              icon="ph ph-file-zip"
+              (click)="onZipExport()"
+              [disabled]="isZipDataFetching()"
+              [attr.aria-busy]="isZipDataFetching()"
+              i18n
+            >Export as zip</button>
+          }
+        }
+      </div>
+    }
+
     @if (rowsState.isError || columnsState.isError) {
       <alg-error class="dark"
         i18n-message message="Error while loading the data"
@@ -39,28 +75,6 @@
       </ng-template>
 
       @if (rowsState.data && columnsState.data && rowsState.data.length > 0) {
-        <div class="operations">
-          <button
-            alg-button
-            type="button"
-            icon="ph ph-file-csv"
-            (click)="onCSVExport()"
-            [disabled]="isCSVDataFetching()"
-            i18n
-          >Export as CSV</button>
-          @if (canExportZip()) {
-            <button
-              alg-button
-              type="button"
-              icon="ph ph-file-zip"
-              (click)="onZipExport()"
-              [disabled]="isZipDataFetching()"
-              [attr.aria-busy]="isZipDataFetching()"
-              i18n
-            >Export as zip</button>
-          }
-        </div>
-
         <div class="alg-table-page-wrapper">
           <div class="slanted-grid-sticky-header-bg"></div>
           <table class="alg-table-slanted border-style">

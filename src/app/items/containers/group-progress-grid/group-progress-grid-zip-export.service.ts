@@ -9,6 +9,7 @@ import { ActionFeedbackService } from 'src/app/services/action-feedback.service'
 import { mapConfiguredExportServiceError } from './group-progress-grid-zip-export.display';
 import { mapZipExportError, readHttpActionError } from './group-progress-grid-zip-export.errors';
 import { areGroupResultsExportNotificationsAvailable } from './group-progress-grid-zip-export.utils';
+import { AttemptView } from '../../models/attempt-view';
 
 @Injectable()
 export class GroupProgressGridZipExportService {
@@ -19,7 +20,7 @@ export class GroupProgressGridZipExportService {
 
   readonly isFetching = signal(false);
 
-  export(groupId: string, parentItemId: string): void {
+  export(groupId: string, parentItemId: string, attemptView: AttemptView): void {
     if (this.isFetching()) return;
 
     if (!areGroupResultsExportNotificationsAvailable(this.config)) {
@@ -34,7 +35,7 @@ export class GroupProgressGridZipExportService {
       .getGroupResultsToken(groupId, [ parentItemId ])
       .pipe(
         switchMap(({ groupResultsToken }) =>
-          this.groupResultsExportService.requestExport(groupResultsToken, groupId, [ parentItemId ])
+          this.groupResultsExportService.requestExport(groupResultsToken, groupId, [ parentItemId ], attemptView)
         ),
         tap(() => {
           this.actionFeedbackService.success(

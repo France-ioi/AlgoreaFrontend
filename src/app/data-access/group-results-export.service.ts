@@ -7,6 +7,7 @@ import { IdentityTokenService } from '../services/auth/identity-token.service';
 import { decodeSnakeCase } from '../utils/operators/decode';
 import { isHttpsAbsoluteUrl } from '../utils/open-https-download-url';
 import { ActionResponse, successData } from './action-response';
+import { AttemptView, attemptViewApiParam } from '../items/models/attempt-view';
 
 const groupResultsTokenDataSchema = z.object({
   groupResultsToken: z.string(),
@@ -52,12 +53,18 @@ export class GroupResultsExportService {
     groupResultsToken: string,
     groupId: string,
     parentItemIds: string[],
+    attemptView?: AttemptView,
   ): Observable<GroupResultsExportRequest> {
     const slsApiUrl = this.requireSlsApiUrl();
     return this.http
       .post<unknown>(
         `${slsApiUrl}/group-results-exports`,
-        { group_id: groupId, parent_item_ids: parentItemIds },
+        {
+          group_id: groupId,
+          parent_item_ids: parentItemIds,
+          // The serverless export defaults to the best view, so the mode is only sent for the first-attempt view.
+          ...(attemptView === 'first' ? { [attemptViewApiParam]: 'first' } : {}),
+        },
         // eslint-disable-next-line @typescript-eslint/naming-convention
         { headers: { Authorization: `Bearer ${groupResultsToken}` } },
       )

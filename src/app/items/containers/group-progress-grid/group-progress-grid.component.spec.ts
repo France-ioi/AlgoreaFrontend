@@ -1,151 +1,27 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideMockStore } from '@ngrx/store/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { ComponentFixture } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
 import { GroupProgressGridComponent } from './group-progress-grid.component';
-import { Group } from 'src/app/groups/models/group';
-import { ItemData } from '../../models/item-data';
-import { Item, GetItemByIdService } from 'src/app/data-access/get-item-by-id.service';
-import { GetItemChildrenService } from 'src/app/data-access/get-item-children.service';
-import { GetGroupProgressService, ParticipantProgresses } from 'src/app/data-access/get-group-progress.service';
-import { GetGroupDescendantsService } from 'src/app/data-access/get-group-descendants.service';
-import { GetGroupChildrenService } from 'src/app/groups/data-access/get-group-children.service';
-import { selectObservedGroupRouteAsItemRouteParameter } from 'src/app/models/routing/item-route-observation-selector';
-import { fromObservation } from 'src/app/store/observation';
-import { APPCONFIG } from 'src/app/config';
-import { itemRoute } from 'src/app/models/routing/item-route';
 import { ItemViewPerm } from '../../models/item-view-permission';
-import { ItemGrantViewPerm } from '../../models/item-grant-view-permission';
-import { ItemEditPerm } from '../../models/item-edit-permission';
-import { ItemWatchPerm } from '../../models/item-watch-permission';
-import { displaySettingsSchema } from 'src/app/items/models/display-settings';
-import { Result } from '../../models/attempts';
-
-const permissions = (canView: ItemViewPerm): Item['permissions'] => ({
-  canView,
-  canGrantView: ItemGrantViewPerm.None,
-  canEdit: ItemEditPerm.None,
-  canWatch: ItemWatchPerm.Result,
-  isOwner: false,
-  canRequestHelp: false,
-  enteringTimeIntervals: [],
-});
-
-const makeItem = (id: string, title: string, canView = ItemViewPerm.Info): Item => ({
-  id,
-  requiresExplicitEntry: false,
-  string: { title, description: null, imageUrl: null, subtitle: null, languageTag: 'en' },
-  bestScore: 0,
-  permissions: permissions(canView),
-  type: id === 'root' ? 'Chapter' : 'Task',
-  displaySettings: displaySettingsSchema.parse({}),
-  textId: null,
-  validationType: 'None',
-  noScore: false,
-  allowsMultipleAttempts: false,
-  duration: null,
-  enteringTimeMin: new Date(),
-  enteringTimeMax: new Date(),
-  entryParticipantType: 'User',
-  entryFrozenTeams: false,
-  entryMaxTeamSize: 0,
-  entryMinAdmittedMembersRatio: 'None',
-  url: null,
-  usesApi: false,
-  defaultLanguageTag: 'en',
-  supportedLanguageTags: [ 'en' ],
-});
-
-const progressOf = (itemId: string, groupId = 'u1'): ParticipantProgresses[number] => ({
-  groupId, itemId, score: 50, timeSpent: 10, hintsRequested: 0, submissions: 1, latestActivityAt: new Date(), validated: false,
-});
-
-const result = (startedAt: Date | null): Result => ({
-  attemptId: 'a1', latestActivityAt: new Date(), startedAt, endedAt: null, score: 0, validated: false, allowsSubmissionsUntil: new Date(),
-});
-
-interface Setup {
-  canView?: ItemViewPerm,
-  currentResult?: Result,
-  progress?: ParticipantProgresses | Observable<ParticipantProgresses>,
-  users?: { id: string, user: { login: string, firstName: string, lastName: string, groupId: string } }[],
-  failingItems?: string[],
-  teamsProgress?: ParticipantProgresses,
-  listChildren?: Observable<unknown[]>,
-}
+import {
+  bothProgress,
+  GroupProgressGridSetup,
+  permissions,
+  progressOf,
+  result,
+  setupGroupProgressGrid,
+} from './group-progress-grid.harness.spec';
 
 describe('GroupProgressGridComponent', () => {
   let fixture: ComponentFixture<GroupProgressGridComponent>;
   let listChildren: jasmine.Spy;
-  let getUsersProgress: jasmine.Spy;
   let getTeamsProgress: jasmine.Spy;
   let el: HTMLElement;
 
-  async function setup(s: Setup = {}): Promise<void> {
-    listChildren = jasmine.createSpy('get').and.callFake(() => s.listChildren ?? of([]));
-    const progress = s.progress ?? [];
-    getUsersProgress = jasmine.createSpy('getUsersProgress').and.callFake(() => {
-      if (progress instanceof Observable) return progress;
-      return of(progress);
-    });
-    getTeamsProgress = jasmine.createSpy('getTeamsProgress').and.callFake(() => of(s.teamsProgress ?? []));
-    const users = s.users ?? [ { id: 'u1', user: { login: 'alice', firstName: 'Alice', lastName: 'A', groupId: 'u1' } } ];
-    await TestBed.configureTestingModule({
-      imports: [ GroupProgressGridComponent ],
-      providers: [
-        provideRouter([]),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideMockStore({
-          selectors: [
-            { selector: selectObservedGroupRouteAsItemRouteParameter, value: {} },
-            { selector: fromObservation.selectObservedGroupInfo, value: null },
-          ],
-        }),
-        { provide: APPCONFIG, useValue: { apiUrl: '/api', featureFlags: {}, redirects: {}, languages: [ { tag: 'en', path: '' } ] } },
-        { provide: GetItemChildrenService, useValue: { get: listChildren } },
-        {
-          provide: GetItemByIdService,
-          useValue: {
-            get: (id: string): Observable<Item> => {
-              if (s.failingItems?.includes(id)) return throwError(() => new Error('fail'));
-              return of(makeItem(id, `Title ${id}`));
-            },
-          },
-        },
-        {
-          provide: GetGroupProgressService,
-          useValue: {
-            pageSizes: { users: { default: 50, max: 1000 }, teams: { default: 50, max: 1000 }, groups: { default: 10, max: 20 } },
-            getUsersProgress,
-            getTeamsProgress: getTeamsProgress,
-            getGroupsProgress: (): Observable<[]> => of([]),
-          },
-        },
-        { provide: GetGroupDescendantsService, useValue: { getUserDescendants: () => of(users), getTeamDescendants: () => of([]) } },
-        { provide: GetGroupChildrenService, useValue: { getGroupChildren: () => of([]) } },
-      ],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(GroupProgressGridComponent);
-    const itemData: ItemData = {
-      route: itemRoute('activity', 'root', { path: [] }),
-      item: makeItem('root', 'Contest', s.canView ?? ItemViewPerm.Info),
-      breadcrumbs: [],
-      currentResult: s.currentResult,
-    };
-    fixture.componentRef.setInput('group', { id: 'g1', name: 'My group', currentUserCanGrantGroupAccess: false } as unknown as Group);
-    fixture.componentRef.setInput('itemData', itemData);
-    el = fixture.nativeElement as HTMLElement;
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+  async function setup(s: GroupProgressGridSetup = {}): Promise<void> {
+    ({ fixture, el, listChildren, getTeamsProgress } = await setupGroupProgressGrid(s));
   }
 
   const headers = (): string[] => Array.from(el.querySelectorAll('th.alg-table-th')).map(th => (th.textContent ?? '').trim());
-  const bothProgress = [ progressOf('root'), progressOf('c1'), progressOf('c2') ];
 
   it('builds columns from progress when the viewer only has info view, without listing children', async () => {
     await setup({ progress: bothProgress });

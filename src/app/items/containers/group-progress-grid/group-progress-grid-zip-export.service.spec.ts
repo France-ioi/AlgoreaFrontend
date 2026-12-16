@@ -54,14 +54,24 @@ describe('GroupProgressGridZipExportService', () => {
     groupResultsExportService.getGroupResultsToken.and.returnValue(of(tokenData));
     groupResultsExportService.requestExport.and.returnValue(of(exportData));
 
-    service.export('42', '210');
+    service.export('42', '210', 'best');
 
     expect(groupResultsExportService.getGroupResultsToken).toHaveBeenCalledWith('42', [ '210' ]);
-    expect(groupResultsExportService.requestExport).toHaveBeenCalledWith('tok', '42', [ '210' ]);
+    expect(groupResultsExportService.requestExport).toHaveBeenCalledWith('tok', '42', [ '210' ], 'best');
     expect(actionFeedbackService.success).toHaveBeenCalledWith(
       jasmine.stringMatching(/export requested/i),
     );
     expect(service.isFetching()).toBe(false);
+  });
+
+  it('requests the export of the first attempt with a token that does not carry the attempt view', () => {
+    groupResultsExportService.getGroupResultsToken.and.returnValue(of(tokenData));
+    groupResultsExportService.requestExport.and.returnValue(of(exportData));
+
+    service.export('42', '210', 'first');
+
+    expect(groupResultsExportService.getGroupResultsToken).toHaveBeenCalledWith('42', [ '210' ]);
+    expect(groupResultsExportService.requestExport).toHaveBeenCalledWith('tok', '42', [ '210' ], 'first');
   });
 
   it('toggles isFetching via finalize', () => {
@@ -69,7 +79,7 @@ describe('GroupProgressGridZipExportService', () => {
     groupResultsExportService.getGroupResultsToken.and.returnValue(token$.asObservable());
     groupResultsExportService.requestExport.and.returnValue(of(exportData));
 
-    service.export('42', '210');
+    service.export('42', '210', 'best');
     expect(service.isFetching()).toBe(true);
 
     token$.next(tokenData);
@@ -82,8 +92,8 @@ describe('GroupProgressGridZipExportService', () => {
     const token$ = new Subject<GroupResultsTokenData>();
     groupResultsExportService.getGroupResultsToken.and.returnValue(token$.asObservable());
 
-    service.export('42', '210');
-    service.export('42', '210');
+    service.export('42', '210', 'best');
+    service.export('42', '210', 'best');
 
     expect(groupResultsExportService.getGroupResultsToken).toHaveBeenCalledTimes(1);
     token$.complete();
@@ -97,7 +107,7 @@ describe('GroupProgressGridZipExportService', () => {
     });
     groupResultsExportService.getGroupResultsToken.and.returnValue(throwError(() => httpError));
 
-    service.export('42', '210');
+    service.export('42', '210', 'best');
 
     expect(actionFeedbackService.error).toHaveBeenCalledWith(
       jasmine.stringMatching(/permission to export answers/i),
@@ -115,7 +125,7 @@ describe('GroupProgressGridZipExportService', () => {
       statusText: 'Service Unavailable',
     })));
 
-    service.export('42', '210');
+    service.export('42', '210', 'best');
 
     expect(actionFeedbackService.error).toHaveBeenCalledWith(
       jasmine.stringMatching(/temporarily unavailable/i),
@@ -130,7 +140,7 @@ describe('GroupProgressGridZipExportService', () => {
       throwError(() => new Error('slsApiUrl is not configured')),
     );
 
-    service.export('42', '210');
+    service.export('42', '210', 'best');
 
     expect(actionFeedbackService.error).toHaveBeenCalledWith(
       jasmine.stringMatching(/not configured/i),
@@ -169,7 +179,7 @@ describe('GroupProgressGridZipExportService without notifications', () => {
     });
     const service = TestBed.inject(GroupProgressGridZipExportService);
 
-    service.export('42', '210');
+    service.export('42', '210', 'best');
 
     expect(groupResultsExportService.getGroupResultsToken).not.toHaveBeenCalled();
     expect(actionFeedbackService.error).toHaveBeenCalledWith(

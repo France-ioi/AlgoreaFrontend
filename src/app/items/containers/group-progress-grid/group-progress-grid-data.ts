@@ -9,7 +9,7 @@ import { DataColumn, DataFetching, DataRow, Progress } from './group-progress-gr
 function getGroupProgressRows(
   getGroupDescendantsService: GetGroupDescendantsService,
   getGroupChildrenService: GetGroupChildrenService,
-  { groupId, filter, pageSize, fromId }: Omit<DataFetching, 'itemId'>,
+  { groupId, filter, pageSize, fromId }: Omit<DataFetching, 'itemId' | 'attemptView'>,
 ): Observable<{ id: string, value: string, user?: DataRow['user'] }[]> {
   switch (filter) {
     case 'Users':
@@ -26,19 +26,20 @@ function getGroupProgressRows(
 
 export function getGroupProgress(
   getGroupUsersProgressService: GetGroupProgressService,
-  { itemId, groupId, filter, pageSize, fromId }: DataFetching,
+  { itemId, groupId, filter, pageSize, fromId, attemptView }: DataFetching,
 ): Observable<Progress[]> {
+  const options = { limit: pageSize, fromId, attemptView };
   switch (filter) {
     case 'Users':
-      return getGroupUsersProgressService.getUsersProgress(groupId, [ itemId ], { limit: pageSize, fromId }).pipe(
+      return getGroupUsersProgressService.getUsersProgress(groupId, [ itemId ], options).pipe(
         map(progress => progress.map(p => ({ ...p, type: 'user' }))),
       );
     case 'Teams':
-      return getGroupUsersProgressService.getTeamsProgress(groupId, [ itemId ], { limit: pageSize, fromId }).pipe(
+      return getGroupUsersProgressService.getTeamsProgress(groupId, [ itemId ], options).pipe(
         map(progress => progress.map(p => ({ ...p, type: 'user' }))),
       );
     case 'Groups':
-      return getGroupUsersProgressService.getGroupsProgress(groupId, [ itemId ], { limit: pageSize, fromId })
+      return getGroupUsersProgressService.getGroupsProgress(groupId, [ itemId ], options)
         .pipe(map(groupsProgress => groupsProgress.map(p => ({
           type: 'group',
           groupId: p.groupId,

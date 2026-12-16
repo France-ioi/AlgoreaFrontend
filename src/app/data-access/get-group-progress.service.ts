@@ -5,6 +5,7 @@ import { APPCONFIG } from '../config';
 import { inject } from '@angular/core';
 import { z } from 'zod';
 import { decodeSnakeCase } from 'src/app/utils/operators/decode';
+import { AttemptView, withAttemptViewParam } from 'src/app/items/models/attempt-view';
 
 const groupProgressesSchema = z.array(
   z.object({
@@ -22,6 +23,7 @@ export type GroupProgresses = z.infer<typeof groupProgressesSchema>;
 
 const participantProgressesSchema = z.array(
   z.object({
+    attemptId: z.string().nullish(), // only in the first-attempt view, null when the participant has no first attempt
     groupId: z.string(),
     hintsRequested: z.number(),
     itemId: z.string(),
@@ -54,11 +56,13 @@ export class GetGroupProgressService {
     options?: {
       limit?: number,
       fromId?: string,
+      attemptView?: AttemptView,
     },
   ): Observable<ParticipantProgresses> {
     let params = new HttpParams().set('parent_item_ids', parentItemIds.join(','));
     if (options?.limit !== undefined) params = params.set('limit', options.limit);
     if (options?.fromId !== undefined) params = params.set('from.id', options.fromId);
+    params = withAttemptViewParam(params, options?.attemptView);
 
     return this.http
       .get<unknown>(`${this.config.apiUrl}/groups/${groupId}/user-progress`, { params: params })
@@ -73,11 +77,13 @@ export class GetGroupProgressService {
     options?: {
       limit?: number,
       fromId?: string,
+      attemptView?: AttemptView,
     },
   ): Observable<ParticipantProgresses> {
     let params = new HttpParams().set('parent_item_ids', parentItemIds.join(','));
     if (options?.limit !== undefined) params = params.set('limit', options.limit);
     if (options?.fromId !== undefined) params = params.set('from.id', options.fromId);
+    params = withAttemptViewParam(params, options?.attemptView);
 
     return this.http
       .get<unknown>(`${this.config.apiUrl}/groups/${groupId}/team-progress`, { params: params })
@@ -92,11 +98,13 @@ export class GetGroupProgressService {
     options?: {
       limit?: number,
       fromId?: string,
+      attemptView?: AttemptView,
     },
   ): Observable<GroupProgresses> {
     let params = new HttpParams().set('parent_item_ids', parentItemIds.join(','));
     if (options?.limit !== undefined) params = params.set('limit', options.limit);
     if (options?.fromId !== undefined) params = params.set('from.id', options.fromId);
+    params = withAttemptViewParam(params, options?.attemptView);
 
     return this.http
       .get<unknown>(`${this.config.apiUrl}/groups/${groupId}/group-progress`, { params: params })
