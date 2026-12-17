@@ -10,10 +10,10 @@ import { Progress } from '../group-progress-grid/group-progress-grid.types';
 })
 export class UserProgressComponent {
 
-  userProgress = input.required<Progress>();
+  progress = input.required<Progress>();
 
   protected readonly state = computed((): 'success' | 'in-progress' | 'no-score' | 'not-started' => {
-    const progress = this.userProgress();
+    const progress = this.progress();
     // Sub-group progress has no validated flag. A score of 100 is the success state.
     const validated = progress.type === 'user' && progress.validated;
     if (validated || progress.score === 100) return 'success';
