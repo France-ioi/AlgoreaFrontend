@@ -213,24 +213,16 @@ describe('HistoryMode while observing a user', () => {
     const known = history.follow({ ...waiting, newestLogAttemptId: '3' });
     expect(known.loading).toBeTrue();
     expect(known.taskLoad).toEqual({ attemptId: '3', observedParticipantId: 'u1' });
-    const moved = history.follow({
-      ...waiting,
-      navigationKey: 'item|3|1|u1',
-      urlAttemptId: '3',
-      newestLogAttemptId: '3',
-    });
-    expect(moved.mode).toBe('events_and_edits');
+    const onAttempt = { ...waiting, navigationKey: 'item|3|1|u1', urlAttemptId: '3', newestLogAttemptId: '3' };
+    const moved = history.follow(onAttempt);
+    expect(moved.loading).toBeTrue();
+    expect(moved.rows).toBe('loading');
     expect(moved.taskLoad).toBeNull();
-    expect(moved.rows).toBe('edits');
-    const returned = new HistoryMode(choice).follow({
-      ...waiting,
-      navigationKey: 'item|3|1|u1',
-      urlAttemptId: '3',
-      newestLogAttemptId: '3',
-      loaded: observedLoaded('u1', '3'),
-    });
-    expect(returned.mode).toBe('events_and_edits');
-    expect(returned.taskLoad).toBeNull();
+    const ready = history.follow({ ...onAttempt, loaded: observedLoaded('u1', '3') });
+    expect(ready.loading).toBeFalse();
+    expect(ready.rows).toBe('edits');
+    expect(ready.taskLoad).toBeNull();
+    expect(new HistoryMode(choice).follow({ ...onAttempt, loaded: observedLoaded('u1', '3') }).mode).toBe('events_and_edits');
   });
   it('forgets a choice remembered while observing another user', () => {
     const choice = new HistoryModeChoice();

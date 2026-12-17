@@ -46,6 +46,8 @@ interface HistoryModeMemory {
   pendingEditsLoad: boolean,
   /** Events & Edits is loading but its attempt is not known yet (observer, activity log still loading). */
   awaitingEditsAttempt: boolean,
+  /** Attempt already asked of the item host. A URL change to that attempt must not ask again. */
+  requestedAttemptId: string | undefined,
 }
 
 type HistoryStep =
@@ -68,6 +70,7 @@ export class HistoryMode {
     seenNavigationKey: '',
     pendingEditsLoad: false,
     awaitingEditsAttempt: false,
+    requestedAttemptId: undefined,
   };
 
   constructor(private readonly choice: HistoryModeChoice) {}
@@ -145,10 +148,17 @@ export class HistoryMode {
     // A task with no editor history wins over a load that is still waiting on the attempt URL.
     if (input.loaded?.savesEditorHistory === false) return this.noEditorHistory(input, mode, true);
     if (this.memory.pendingEditsLoad) {
-      // Attempt URL changed while loading the edits attempt — keep waiting, and keep the choice.
+      // The URL moved while the task is still loading. Keep the spinner until editor history can be read.
       this.memory.userChoseEventsOnly = false;
       this.choice.remember(input.navigationKey, 'events_and_edits');
-      return { type: 'apply', mode: 'events_and_edits', clearExpansions: true };
+      if (this.canShowEventsAndEdits(editsAttemptId, input)) {
+        this.memory.pendingEditsLoad = false;
+        this.memory.awaitingEditsAttempt = false;
+        this.memory.requestedAttemptId = undefined;
+        return { type: 'apply', mode: 'events_and_edits', clearExpansions: true };
+      }
+      const alreadyAsked = editsAttemptId !== undefined && editsAttemptId === this.memory.requestedAttemptId;
+      return { type: 'load', attemptId: alreadyAsked ? undefined : editsAttemptId };
     }
     const remembered = this.choice.recall(input.navigationKey);
     if (remembered) return this.explicitStep(remembered, editsAttemptId, input);
@@ -219,6 +229,7 @@ export class HistoryMode {
       case 'load':
         this.loading = true;
         this.mode.set('events_and_edits');
+        if (step.attemptId) this.memory.requestedAttemptId = step.attemptId;
         return this.update(
           input,
           'events_and_edits',
@@ -242,6 +253,7 @@ export class HistoryMode {
     this.memory.userChoseEventsOnly = false;
     this.memory.pendingEditsLoad = false;
     this.memory.awaitingEditsAttempt = false;
+    this.memory.requestedAttemptId = undefined;
   }
 
   private unchanged(input: HistoryModeInput): HistoryUpdate {
