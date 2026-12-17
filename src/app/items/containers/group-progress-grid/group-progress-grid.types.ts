@@ -16,6 +16,10 @@ export type Progress = {
 } & ({
   type: 'user',
   validated: boolean,
+  /** First-attempt view only: the user or one of their teams. An attempt id is only meaningful with this participant. */
+  participantId?: string | null,
+  /** First-attempt view only: that participant's attempt. Null when they have no first attempt. */
+  attemptId?: string | null,
 } | {
   type: 'group',
   validationRate: number,

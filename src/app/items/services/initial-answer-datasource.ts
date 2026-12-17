@@ -30,7 +30,7 @@ type Strategy =
   { tag: 'LoadCurrent', itemId: string, attemptId: string } |
   { tag: 'LoadById', answerId: string } |
   { tag: 'LoadAsCurrent', itemId: string, attemptId: string, answerId: string } |
-  { tag: 'LoadBest', itemId: string, participantId?: string};
+  { tag: 'LoadBest', itemId: string, participantId?: string, attemptId?: string };
 
 @Injectable()
 export class InitialAnswerDataSource implements OnDestroy {
@@ -71,7 +71,7 @@ export class InitialAnswerDataSource implements OnDestroy {
         return { tag: 'LoadCurrent', itemId: id, attemptId };
       }
       if (answer.id) return { tag: 'LoadById', answerId: answer.id };
-      return { tag: 'LoadBest', itemId: id, participantId: answer.best?.id };
+      return { tag: 'LoadBest', itemId: id, participantId: answer.best?.id, attemptId: answer.best?.attemptId };
     }),
     distinctUntilChanged((s1, s2) => JSON.stringify(s1) === JSON.stringify(s2)),
     switchMap(strategy => {
@@ -82,7 +82,10 @@ export class InitialAnswerDataSource implements OnDestroy {
         return concat(of(undefined), this.getAnswerAndSaveAsCurrent(strategy.itemId, strategy.attemptId, strategy.answerId));
       }
       if (strategy.tag === 'LoadBest') {
-        return concat(of(undefined), this.getAnswerService.getBest(strategy.itemId, { watchedGroupId: strategy.participantId }));
+        return concat(of(undefined), this.getAnswerService.getBest(strategy.itemId, {
+          watchedGroupId: strategy.participantId,
+          attemptId: strategy.attemptId,
+        }));
       }
       return of(undefined); // "Wait" and "NotApplicable" cases - undefined -> not defined yet
     }),

@@ -67,7 +67,7 @@
               >
                 <a
                   [class.disabled]="!(progressData.colItem.permissions | allowsWatchingAnswers) && progressData.progress.groupId !== currentUser.groupId"
-                  [routerLink]="fullRoute | with: { answer: { best: { id: progress.groupId }}} | url: ['task', 'editor']"
+                  [routerLink]="fullRoute | with: viewAnswerAttrs() | url: ['task', 'editor']"
                   icon="ph ph-code-simple"
                   alg-button
                   (click)="onViewAnswer()"
@@ -78,15 +78,17 @@
               </div>
             }
           }
-          <div class="button-section">
-            <a
-              alg-button
-              icon="ph ph-clock-counter-clockwise"
-              [routerLink]="fullRoute | with: { observedGroup: progressData.rowGroup } | url: ['history']"
-              (click)="onViewHistory()"
-              i18n
-            >History</a>
-          </div>
+          @if (canViewHistory()) {
+            <div class="button-section">
+              <a
+                alg-button
+                icon="ph ph-clock-counter-clockwise"
+                [routerLink]="fullRoute | with: { observedGroup: progressData.rowGroup } | url: ['history']"
+                (click)="onViewHistory()"
+                i18n
+              >History</a>
+            </div>
+          }
         }
       }
     } @else {

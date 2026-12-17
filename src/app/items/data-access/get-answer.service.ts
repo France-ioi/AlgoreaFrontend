@@ -34,10 +34,14 @@ export class GetAnswerService {
       .pipe(decodeSnakeCase(answerSchema));
   }
 
-  getBest(itemId: string, options?: { watchedGroupId?: string }): Observable<Answer> {
+  getBest(itemId: string, options?: { watchedGroupId?: string, attemptId?: string }): Observable<Answer> {
     let params = new HttpParams();
     if (options?.watchedGroupId) {
       params = params.set('watched_group_id', options.watchedGroupId);
+    }
+    // Absent in the best view: the request then stays the best answer across all attempts.
+    if (options?.attemptId) {
+      params = params.set('attempt_id', options.attemptId);
     }
     return this.http
       .get<unknown>(`${this.config.apiUrl}/items/${itemId}/best-answer`, { params })

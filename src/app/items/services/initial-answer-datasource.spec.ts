@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideMockStore } from '@ngrx/store/testing';
 import { of } from 'rxjs';
 import { InitialAnswerDataSource } from './initial-answer-datasource';
@@ -8,6 +10,8 @@ import { AnswerService } from '../data-access/answer.service';
 import { fromObservation } from 'src/app/store/observation';
 import { itemRoute } from 'src/app/models/routing/item-route';
 import { Answer } from './item-task.service';
+import { APPCONFIG } from 'src/app/config';
+import { errorIsHTTPNotFound } from 'src/app/utils/errors';
 
 const route = itemRoute('activity', '1', { attemptId: '0', path: [] });
 
@@ -117,5 +121,89 @@ describe('InitialAnswerDataSource – saves editor history', () => {
     expect(answerSave).toHaveBeenCalledWith('1', '0', { answer: 'wip', state: 'wip-state' });
     expect(currentAnswerUpdate).toHaveBeenCalled();
     expect(emitted.at(-1)).toEqual(jasmine.objectContaining({ id: 'sub-1' }));
+  });
+});
+
+describe('InitialAnswerDataSource best answer', () => {
+  let datasource: InitialAnswerDataSource;
+  let http: HttpTestingController;
+  const apiUrl = 'http://mock.api';
+
+  const gradedAnswer = {
+    answer: '80',
+    attempt_id: '1',
+    author_id: '55',
+    participant_id: '55',
+    created_at: '2020-01-01T00:00:00Z',
+    graded_at: '2020-01-01T00:00:00Z',
+    id: 'ans-1',
+    item_id: '210',
+    score: 40,
+    state: null,
+    type: 'Submission',
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        InitialAnswerDataSource,
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideMockStore({
+          selectors: [ { selector: fromObservation.selectIsObserving, value: false } ],
+        }),
+        { provide: APPCONFIG, useValue: { apiUrl } },
+        { provide: CurrentAnswerService, useValue: {} },
+        { provide: AnswerService, useValue: {} },
+      ],
+    });
+    datasource = TestBed.inject(InitialAnswerDataSource);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+    datasource.ngOnDestroy();
+  });
+
+  function openBest(attemptId?: string): void {
+    datasource.answer$.subscribe();
+    datasource.setInfo(itemRoute('activity', '210', {
+      path: [],
+      parentAttemptId: '0',
+      answer: { best: { id: '55', ...(attemptId ? { attemptId } : {}) } },
+    }), true);
+  }
+
+  it('requests the best answer of the cell attempt for a first-attempt user result', () => {
+    openBest('1');
+    const req = http.expectOne(`${apiUrl}/items/210/best-answer?watched_group_id=55&attempt_id=1`);
+    expect(req.request.params.get('watched_group_id')).toBe('55');
+    expect(req.request.params.get('attempt_id')).toBe('1');
+    req.flush(gradedAnswer);
+  });
+
+  it('requests the best answer across attempts when the route names no attempt', () => {
+    openBest();
+    const req = http.expectOne(request => request.url === `${apiUrl}/items/210/best-answer`);
+    expect(req.request.params.get('watched_group_id')).toBe('55');
+    expect(req.request.params.has('attempt_id')).toBeFalse();
+    req.flush(gradedAnswer);
+  });
+
+  it('keeps a best-answer 404 as the existing answer-loading error', () => {
+    let reported: { error: unknown } | undefined;
+    datasource.error$.subscribe(value => {
+      reported = value;
+    });
+    datasource.setInfo(itemRoute('activity', '210', {
+      path: [],
+      parentAttemptId: '0',
+      answer: { best: { id: '55', attemptId: '1' } },
+    }), true);
+    http.expectOne(`${apiUrl}/items/210/best-answer?watched_group_id=55&attempt_id=1`)
+      .flush({ success: false, message: 'no answer found' }, { status: 404, statusText: 'Not Found' });
+    expect(reported).toBeDefined();
+    expect(errorIsHTTPNotFound(reported?.error)).toBeTrue();
   });
 });

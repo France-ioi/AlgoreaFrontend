@@ -30,7 +30,10 @@ export interface ProgressData {
     id: string,
     isUser: boolean,
   },
-  /** The answer link targets the best answer over all attempts, so it is not offered in the first-attempt view. */
+  /**
+   * Best view links the best answer over all attempts.
+   * First-attempt view links the best graded submission of the cell's attempt when that result belongs to the row's user.
+   */
   attemptView?: AttemptView,
 }
 
@@ -65,10 +68,32 @@ export class UserProgressDetailsComponent {
   readonly progress = computed(() => this.progressData()?.progress);
   readonly canViewAnswer = computed(() => {
     const progressData = this.progressData();
-    return progressData?.progress.type === 'user'
-      && progressData.colItem.type === 'Task'
-      && progressData.progress.submissions > 0
-      && progressData.attemptView !== 'first';
+    if (!progressData || progressData.progress.type !== 'user') return false;
+    if (progressData.colItem.type !== 'Task' || progressData.progress.submissions <= 0) return false;
+    if (progressData.attemptView !== 'first') return true;
+    return progressData.progress.participantId === progressData.rowGroup.id && !!progressData.progress.attemptId;
+  });
+  /** A first-attempt result owned by a team is not this user's history. */
+  readonly canViewHistory = computed(() => {
+    const progressData = this.progressData();
+    if (!progressData || progressData.attemptView !== 'first' || progressData.progress.type !== 'user') return true;
+    const participantId = progressData.progress.participantId;
+    if (participantId === undefined || participantId === null) return true;
+    return participantId === progressData.rowGroup.id;
+  });
+  readonly viewAnswerAttrs = computed(() => {
+    const progressData = this.progressData();
+    const progress = progressData?.progress;
+    if (!progress || progress.type !== 'user') return {};
+    const attemptId = progressData.attemptView === 'first' ? progress.attemptId ?? undefined : undefined;
+    return {
+      answer: {
+        best: {
+          id: progress.groupId,
+          ...(attemptId ? { attemptId } : {}),
+        },
+      },
+    };
   });
 
   currentUser$ = this.userSessionService.userProfile$;

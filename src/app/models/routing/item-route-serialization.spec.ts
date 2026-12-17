@@ -21,6 +21,40 @@ describe('parseItemUrlSegments', () => {
     expect(parsed!.page).toEqual([]);
   });
 
+  it('keeps a best-answer attempt off the navigation attempt', () => {
+    const segments = [
+      new UrlSegment('a', {}),
+      new UrlSegment('210', {
+        p: 'root', pa: '0', answerBest: '1', answerParticipantId: '55', answerAttemptId: '7',
+      }),
+    ];
+
+    const parsed = parseItemUrlSegments(segments, {});
+    expect(parsed).not.toBeNull();
+    expect(parsed!.route).toEqual(jasmine.objectContaining({
+      id: '210',
+      path: [ 'root' ],
+      parentAttemptId: '0',
+      attemptId: undefined,
+      answer: { best: { id: '55', attemptId: '7' } },
+    }));
+  });
+
+  it('parses a best answer with no attempt limit', () => {
+    const segments = [
+      new UrlSegment('a', {}),
+      new UrlSegment('210', { p: 'root', pa: '0', answerBest: '1', answerParticipantId: '55' }),
+    ];
+
+    const parsed = parseItemUrlSegments(segments, {});
+    expect(parsed).not.toBeNull();
+    expect(parsed!.route).toEqual(jasmine.objectContaining({
+      path: [ 'root' ],
+      parentAttemptId: '0',
+      answer: { best: { id: '55' } },
+    }));
+  });
+
   it('parses a URL with only parentAttemptId', () => {
     const segments = [
       new UrlSegment('a', {}),
