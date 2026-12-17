@@ -51,7 +51,7 @@ export class HistoryPageMode {
     // arrives: own History would reload Events & Edits, and an observer who opened on Events only
     // would switch to Events & Edits.
     if (observedUserId === null) return undefined;
-    if (this.loaded()?.participantId === observedUserId) return undefined;
+    if (this.history.loadedTaskIsObservedUser(this.loaded(), observedUserId)) return undefined;
     return newestActivityLogAttemptId(this.eventsList().data ?? []);
   });
 

@@ -90,8 +90,13 @@ export class HistoryMode {
    */
   editsAttemptId(input: HistoryModeInput): string | undefined {
     if (!input.observedUserId) return input.urlAttemptId;
-    if (input.loaded?.participantId === input.observedUserId) return input.loaded.attemptId;
+    if (this.loadedTaskIsObservedUser(input.loaded, input.observedUserId)) return input.loaded?.attemptId;
     return input.newestLogAttemptId;
+  }
+
+  /** The loaded task is that user's, so its attempt is the edits attempt and the activity log must not be. */
+  loadedTaskIsObservedUser(loaded: LoadedItemTask | null, observedUserId: string | null): boolean {
+    return !!observedUserId && loaded?.participantId === observedUserId;
   }
 
   /**
@@ -199,7 +204,7 @@ export class HistoryMode {
     const loaded = input.loaded;
     if (!editsAttemptId || !loaded || loaded.savesEditorHistory !== true) return false;
     if (loaded.attemptId !== editsAttemptId) return false;
-    if (input.observedUserId) return loaded.participantId === input.observedUserId;
+    if (input.observedUserId) return this.loadedTaskIsObservedUser(loaded, input.observedUserId);
     return loaded.participantId === undefined;
   }
 
