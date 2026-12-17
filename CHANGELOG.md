@@ -1,6 +1,11 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [v2.100.1](https://github.com/France-ioi/AlgoreaFrontend/compare/v2.100.0...v2.100.1) - 2026-12-17
+
+- group progress: show a sub-group's average score in the grid, with the same score ring, success check at 100 and empty cell at 0 as a user score
+- left navigation: place nested items in a group owned by their parent, so assistive technology includes them in the tree
+
 ## [v2.100.0](https://github.com/France-ioi/AlgoreaFrontend/compare/v2.99.0...v2.100.0) - 2026-12-17
 
 - group progress: in the first-attempt view, show View answer when the result belongs to the user, opening that attempt's best graded submission; a missing submission opens an empty task (requires a backend that accepts `attempt_id` on best-answer)
