@@ -4,7 +4,7 @@
   [class.pointer]="state() !== 'not-started'"
 >
   @if (state() !== 'success' && state() !== 'not-started') {
-    <alg-score-ring [currentScore]="userProgress().score"
+    <alg-score-ring [currentScore]="progress().score"
       [diameter]="32"
      />
   }
