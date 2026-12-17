@@ -75,8 +75,11 @@ Max line length 140. Config lives in the repo ESLint / EditorConfig files.
 # Dev workflow
 
 - Dev server: `ng serve` → `http://localhost:4200/`. `npm start` runs mock server + serve. Mock env: copy `mocks/environment.dev.ts` → `mocks/environment.ts` and set the token.
-- After changes: `npm run lint`, `ng test`, and `npm run test:e2e` must pass.
-- E2E: Playwright; token in `.e2e.env` (from `.e2e.env.sample`); `ng serve` must be up.
+- A git worktree has no `node_modules`. When its `package-lock.json` is identical to the primary checkout, symlink `node_modules` from that checkout instead of installing.
+- After changes, the sandbox must pass lint and unit tests. `npm`, `npx`, and `ng` are missing there, so run the local binaries with `node`:
+  - Lint (the `lint` script): `node node_modules/eslint/bin/eslint.js "src/**/*.{ts,html}"`
+  - Unit tests: set `CHROME_BIN` to Playwright's headless shell at `~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell`, then `node node_modules/@angular/cli/bin/ng.js test --watch=false --browsers=ChromeHeadless`. A system Chrome is not required.
+- End-to-end is the `e2e` script (`npx playwright test`), not `test:e2e`. It runs on CircleCI and is not a sandbox check. Playwright calls `https://dev.algorea.org/api` (`e2e/helpers/e2e_http.ts`); do not call that host from the sandbox. Outside the sandbox, the token is in `.e2e.env` (from `.e2e.env.sample`) and `ng serve` must be up.
 - **Platform↔task** (`src/app/items/api/` or `item-task-*`): keep [mocks/test-task/](mocks/test-task/) in sync; manual check via `npm start` + task URL `http://localhost:3000/test-task/index.html`; cover in [e2e/items/task-platform-interaction.spec.ts](e2e/items/task-platform-interaction.spec.ts). Details: [mocks/test-task/README.md](mocks/test-task/README.md) and [docs/architecture/task-platform.md](docs/architecture/task-platform.md).
 - **Git:** never commit on or push to `master`. Work on a feature branch; open a pull request into `master`. If `HEAD` is already on `master`, create and check out a feature branch before the first commit. When writing a PR body, use the `pr` skill.
 
