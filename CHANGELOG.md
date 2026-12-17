@@ -1,6 +1,11 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [v2.100.0](https://github.com/France-ioi/AlgoreaFrontend/compare/v2.99.0...v2.100.0) - 2026-12-17
+
+- group progress: in the first-attempt view, show View answer when the result belongs to the user, opening that attempt's best graded submission; a missing submission opens an empty task (requires a backend that accepts `attempt_id` on best-answer)
+- group progress: hide View answer and History when the first-attempt result belongs to one of the user's teams
+
 ## [v2.99.0](https://github.com/France-ioi/AlgoreaFrontend/compare/v2.98.0...v2.99.0) - 2026-12-16
 
 - group progress: choose between "All attempts (best)" and "First attempt only" on items allowing multiple attempts; the grid, the details and the CSV/ZIP exports follow the choice, which is kept in the URL (first-attempt scores require a backend supporting `attempt_view`)
