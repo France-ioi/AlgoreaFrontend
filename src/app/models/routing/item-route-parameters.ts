@@ -10,6 +10,8 @@ enum ParamNames {
   AnswerId = 'answerId',
   AnswerBest = 'answerBest',
   AnswerBestParticipantId = 'answerParticipantId',
+  /** Best-answer attempt. Not the navigation attempt (`a`): an attempt id is only unique per participant. */
+  AnswerBestAttemptId = 'answerAttemptId',
   ObservedGroupId = 'og',
   ObservedGroupIsUser = 'ou',
 }
@@ -24,7 +26,13 @@ export function extractItemRouteParameters(parameters: ItemUrlParams): RoutePara
   const answerId = parameters[ParamNames.AnswerId];
   const answerBest = parameters[ParamNames.AnswerBest] !== undefined ? true : undefined;
   const answerBestParticipantId = parameters[ParamNames.AnswerBestParticipantId];
-  const answer = answerId ? { id: answerId } : (answerBest ? { best: { id: answerBestParticipantId } } : undefined);
+  const answerBestAttemptId = parameters[ParamNames.AnswerBestAttemptId];
+  const answer = answerId ? { id: answerId } : (answerBest ? {
+    best: {
+      id: answerBestParticipantId,
+      ...(answerBestAttemptId ? { attemptId: answerBestAttemptId } : {}),
+    },
+  } : undefined);
   const observedGroupId = parameters[ParamNames.ObservedGroupId];
   const observedGroupIsUser = parameters[ParamNames.ObservedGroupIsUser];
   const observedGroup = observedGroupId ? { id: observedGroupId, isUser: observedGroupIsUser === '1' } : undefined;
@@ -39,6 +47,7 @@ export function encodeItemRouteParameters(p: RouteParameters): ItemUrlParams {
   if (p.answer?.id) params[ParamNames.AnswerId] = p.answer.id;
   if (p.answer?.best) params[ParamNames.AnswerBest] = '1';
   if (p.answer?.best?.id) params[ParamNames.AnswerBestParticipantId] = p.answer.best.id;
+  if (p.answer?.best?.attemptId) params[ParamNames.AnswerBestAttemptId] = p.answer.best.attemptId;
   if (p.observedGroup?.id) params[ParamNames.ObservedGroupId] = p.observedGroup.id;
   if (p.observedGroup?.isUser) params[ParamNames.ObservedGroupIsUser] = '1';
   return params;

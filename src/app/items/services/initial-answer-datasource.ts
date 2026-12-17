@@ -14,6 +14,7 @@ import {
   ReplaySubject,
   shareReplay,
   switchMap,
+  throwError,
 } from 'rxjs';
 import { FullItemRoute } from 'src/app/models/routing/item-route';
 import { CurrentAnswerService } from '../data-access/current-answer.service';
@@ -24,13 +25,14 @@ import { loadAnswerAsCurrentFromNavigationState } from 'src/app/models/routing/i
 import { areStateAnswerEqual } from '../models/answers';
 import { Answer } from './item-task.service';
 import { AnswerService } from '../data-access/answer.service';
+import { errorIsHTTPNotFound } from 'src/app/utils/errors';
 
 type Strategy =
   { tag: 'EmptyInitialAnswer'|'Wait'|'NotApplicable' } |
   { tag: 'LoadCurrent', itemId: string, attemptId: string } |
   { tag: 'LoadById', answerId: string } |
   { tag: 'LoadAsCurrent', itemId: string, attemptId: string, answerId: string } |
-  { tag: 'LoadBest', itemId: string, participantId?: string};
+  { tag: 'LoadBest', itemId: string, participantId?: string, attemptId?: string };
 
 @Injectable()
 export class InitialAnswerDataSource implements OnDestroy {
@@ -71,7 +73,7 @@ export class InitialAnswerDataSource implements OnDestroy {
         return { tag: 'LoadCurrent', itemId: id, attemptId };
       }
       if (answer.id) return { tag: 'LoadById', answerId: answer.id };
-      return { tag: 'LoadBest', itemId: id, participantId: answer.best?.id };
+      return { tag: 'LoadBest', itemId: id, participantId: answer.best?.id, attemptId: answer.best?.attemptId };
     }),
     distinctUntilChanged((s1, s2) => JSON.stringify(s1) === JSON.stringify(s2)),
     switchMap(strategy => {
@@ -82,7 +84,16 @@ export class InitialAnswerDataSource implements OnDestroy {
         return concat(of(undefined), this.getAnswerAndSaveAsCurrent(strategy.itemId, strategy.attemptId, strategy.answerId));
       }
       if (strategy.tag === 'LoadBest') {
-        return concat(of(undefined), this.getAnswerService.getBest(strategy.itemId, { watchedGroupId: strategy.participantId }));
+        return concat(of(undefined), this.getAnswerService.getBest(strategy.itemId, {
+          watchedGroupId: strategy.participantId,
+          attemptId: strategy.attemptId,
+        }).pipe(
+          // No graded submission on that attempt: null is the task page's existing empty answer.
+          // A 404 with no attempt stays an error, so the best view is unchanged.
+          catchError((err: unknown) => (
+            strategy.attemptId && errorIsHTTPNotFound(err) ? of(null) : throwError(() => err)
+          )),
+        ));
       }
       return of(undefined); // "Wait" and "NotApplicable" cases - undefined -> not defined yet
     }),

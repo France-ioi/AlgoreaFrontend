@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { throwError } from 'rxjs';
 import { GroupProgressGridComponent } from './group-progress-grid.component';
-import { bothProgress, GroupProgressGridSetup, result, setupGroupProgressGrid } from './group-progress-grid.harness.spec';
+import { bothProgress, GroupProgressGridSetup, progressOf, result, setupGroupProgressGrid } from './group-progress-grid.harness.spec';
 
 describe('GroupProgressGridComponent attempt view', () => {
   let fixture: ComponentFixture<GroupProgressGridComponent>;
@@ -111,14 +111,67 @@ describe('GroupProgressGridComponent attempt view', () => {
   };
   const linkLabels = (overlay: Element | null): string[] =>
     Array.from(overlay?.querySelectorAll('a[alg-button]') ?? []).map(a => (a.textContent ?? '').trim());
+  const linkHref = (overlay: Element | null, label: string): string | null => {
+    const link = Array.from(overlay?.querySelectorAll('a[alg-button]') ?? [])
+      .find(a => (a.textContent ?? '').trim() === label);
+    return link?.getAttribute('href') ?? null;
+  };
 
-  it('links the progress detail to the best answer in the best view', async () => {
+  /** c1 is the user's own first attempt; the other cells stay on the best-view shape. */
+  const ownFirstAttempt = [
+    progressOf('root'),
+    { ...progressOf('c1'), participantId: 'u1', attemptId: '7' },
+    progressOf('c2'),
+  ];
+  /** c1's first-attempt result belongs to one of the user's teams. */
+  const teamFirstAttempt = [
+    progressOf('root'),
+    { ...progressOf('c1'), participantId: 'team-9', attemptId: '7' },
+    progressOf('c2'),
+  ];
+
+  it('links the progress detail to the best answer in the best view, without an attempt', async () => {
     await setup({ allowsMultipleAttempts: true, currentResult: result(null), progress: bothProgress });
-    expect(linkLabels(openTaskCellDetail())).toEqual([ 'View answer', 'History' ]);
+    const overlay = openTaskCellDetail();
+    expect(linkLabels(overlay)).toEqual([ 'View answer', 'History' ]);
+    expect(linkHref(overlay, 'View answer')).not.toContain('answerAttemptId');
+    expect(linkHref(overlay, 'History')).not.toContain('answerAttemptId');
   });
 
-  it('does not link the progress detail to the best answer in the first-attempt view', async () => {
-    await setup({ allowsMultipleAttempts: true, currentResult: result(null), progress: bothProgress, initialUrl: '/?attemptView=first' });
-    expect(linkLabels(openTaskCellDetail())).toEqual([ 'History' ]);
+  it('links the first-attempt detail to that attempt when the result belongs to the user', async () => {
+    await setup({
+      allowsMultipleAttempts: true,
+      currentResult: result(null),
+      progress: ownFirstAttempt,
+      initialUrl: '/?attemptView=first',
+    });
+    const overlay = openTaskCellDetail();
+    expect(linkLabels(overlay)).toEqual([ 'View answer', 'History' ]);
+    expect(linkHref(overlay, 'View answer')).toContain('answerParticipantId=u1');
+    expect(linkHref(overlay, 'View answer')).toContain('answerAttemptId=7');
+    expect(linkHref(overlay, 'History')).not.toContain('answerAttemptId');
+    expect(linkHref(overlay, 'History')).not.toContain(';a=7');
+  });
+
+  it('offers history but not the answer when the user has no first-attempt id', async () => {
+    await setup({
+      allowsMultipleAttempts: true,
+      currentResult: result(null),
+      progress: [ progressOf('root'), { ...progressOf('c1'), participantId: 'u1', attemptId: null }, progressOf('c2') ],
+      initialUrl: '/?attemptView=first',
+    });
+    const overlay = openTaskCellDetail();
+    expect(linkLabels(overlay)).toEqual([ 'History' ]);
+    expect(linkHref(overlay, 'History')).not.toContain('answerAttemptId');
+  });
+
+  it('hides the answer and the history when the first-attempt result belongs to a team', async () => {
+    await setup({
+      allowsMultipleAttempts: true,
+      currentResult: result(null),
+      progress: teamFirstAttempt,
+      initialUrl: '/?attemptView=first',
+    });
+    expect(linkLabels(openTaskCellDetail())).toEqual([]);
   });
 });

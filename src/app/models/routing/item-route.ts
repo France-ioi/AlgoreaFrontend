@@ -21,7 +21,9 @@ export interface ItemRoute extends ContentRoute {
   path: ItemPath,
   attemptId?: AttemptId,
   parentAttemptId?: AttemptId,
-  answer?: { id: AnswerId, best?: undefined } | { best: { id?: ParticipantId /* not set -> mine */ }, id?: undefined },
+  answer?:
+    | { id: AnswerId, best?: undefined }
+    | { best: { id?: ParticipantId /* not set -> mine */, attemptId?: AttemptId }, id?: undefined },
   observedGroup?: { id: GroupId, isUser: boolean },
 }
 export type FullItemRoute = ItemRoute & (Required<Pick<ItemRoute, 'attemptId'>> | Required<Pick<ItemRoute, 'parentAttemptId'>>);
