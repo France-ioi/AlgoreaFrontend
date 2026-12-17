@@ -191,11 +191,9 @@ describe('InitialAnswerDataSource best answer', () => {
     req.flush(gradedAnswer);
   });
 
-  it('keeps a best-answer 404 as the existing answer-loading error', () => {
-    let reported: { error: unknown } | undefined;
-    datasource.error$.subscribe(value => {
-      reported = value;
-    });
+  it('treats a best-answer 404 on one attempt as no answer', () => {
+    const emitted: (Answer | null | undefined)[] = [];
+    datasource.answer$.subscribe(value => emitted.push(value));
     datasource.setInfo(itemRoute('activity', '210', {
       path: [],
       parentAttemptId: '0',
@@ -203,7 +201,21 @@ describe('InitialAnswerDataSource best answer', () => {
     }), true);
     http.expectOne(`${apiUrl}/items/210/best-answer?watched_group_id=55&attempt_id=1`)
       .flush({ success: false, message: 'no answer found' }, { status: 404, statusText: 'Not Found' });
-    expect(reported).toBeDefined();
+    expect(emitted.at(-1)).toBeNull();
+  });
+
+  it('keeps a best-answer 404 with no attempt as the answer-loading error', () => {
+    let reported: { error: unknown } | undefined;
+    datasource.error$.subscribe(value => {
+      reported = value;
+    });
+    datasource.setInfo(itemRoute('activity', '210', {
+      path: [],
+      parentAttemptId: '0',
+      answer: { best: { id: '55' } },
+    }), true);
+    http.expectOne(request => request.url === `${apiUrl}/items/210/best-answer`)
+      .flush({ success: false, message: 'no answer found' }, { status: 404, statusText: 'Not Found' });
     expect(errorIsHTTPNotFound(reported?.error)).toBeTrue();
   });
 });

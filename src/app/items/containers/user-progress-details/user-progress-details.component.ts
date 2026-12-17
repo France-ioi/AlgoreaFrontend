@@ -19,6 +19,12 @@ import { fromItemContent } from 'src/app/items/store';
 import { fromObservation } from 'src/app/store/observation';
 import { AttemptView } from 'src/app/items/models/attempt-view';
 
+/** A first-attempt cell whose participant is the row's user, not one of their teams. */
+function firstAttemptBelongsToRowUser(progressData: ProgressData): boolean {
+  const progress = progressData.progress;
+  return progress.type === 'user' && progress.participantId === progressData.rowGroup.id;
+}
+
 export interface ProgressData {
   progress: Progress,
   colItem: {
@@ -71,7 +77,7 @@ export class UserProgressDetailsComponent {
     if (!progressData || progressData.progress.type !== 'user') return false;
     if (progressData.colItem.type !== 'Task' || progressData.progress.submissions <= 0) return false;
     if (progressData.attemptView !== 'first') return true;
-    return progressData.progress.participantId === progressData.rowGroup.id && !!progressData.progress.attemptId;
+    return firstAttemptBelongsToRowUser(progressData) && !!progressData.progress.attemptId;
   });
   /** A first-attempt result owned by a team is not this user's history. */
   readonly canViewHistory = computed(() => {
@@ -79,7 +85,7 @@ export class UserProgressDetailsComponent {
     if (!progressData || progressData.attemptView !== 'first' || progressData.progress.type !== 'user') return true;
     const participantId = progressData.progress.participantId;
     if (participantId === undefined || participantId === null) return true;
-    return participantId === progressData.rowGroup.id;
+    return firstAttemptBelongsToRowUser(progressData);
   });
   readonly viewAnswerAttrs = computed(() => {
     const progressData = this.progressData();
