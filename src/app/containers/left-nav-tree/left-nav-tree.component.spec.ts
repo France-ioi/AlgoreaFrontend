@@ -118,4 +118,14 @@ describe('LeftNavTreeComponent', () => {
   it('does not expose aria-expanded on non-expandable nodes', () => {
     expect(treeNode('child-task').hasAttribute('aria-expanded')).toBeFalse();
   });
+
+  it('places each nested tree item in a group owned by its parent item', () => {
+    const child = treeNode('child-task');
+    const group = child.parentElement;
+    expect(group?.getAttribute('role')).withContext('nested item parent').toBe('group');
+    expect(group?.parentElement).withContext('group owner').toBe(treeNode('selected-chapter'));
+
+    const root = treeNode('selected-chapter');
+    expect(root.parentElement?.getAttribute('role')).withContext('root item parent').toBe('tree');
+  });
 });

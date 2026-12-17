@@ -193,7 +193,7 @@
           }
         }
 
-        <div class="tree-nested" [class.tree-invisible]="!node.expanded">
+        <div class="tree-nested" role="group" [class.tree-invisible]="!node.expanded">
           <ng-container cdkTreeNodeOutlet />
         </div>
       </cdk-nested-tree-node>
