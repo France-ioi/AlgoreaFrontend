@@ -19,4 +19,9 @@ export class HistoryModeChoice {
   remember(navigationKey: string, mode: HistoryViewMode): void {
     this.choice = { navigationKey, mode };
   }
+
+  /** Forget the stored choice. A task with no editor history must not keep an Events & Edits pick. */
+  drop(): void {
+    this.choice = null;
+  }
 }
