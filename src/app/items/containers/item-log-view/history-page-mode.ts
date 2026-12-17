@@ -45,8 +45,13 @@ export class HistoryPageMode {
   private readonly urlAttemptId = computed(() => this.itemData().route.attemptId);
   private readonly canWatchAnswers = computed(() => canCurrentUserWatchAnswers(this.itemData().item));
   private readonly newestLogAttemptId = computed((): string | undefined => {
-    // Own History must not read the activity log, or each log page would reload Events & Edits.
-    if (this.observedUserId() === null) return undefined;
+    const observedUserId = this.observedUserId();
+    // Own History uses the URL attempt. An observer whose task is already loaded uses that task's
+    // attempt. Reading the activity log in either case re-enters the mode machine when the log
+    // arrives: own History would reload Events & Edits, and an observer who opened on Events only
+    // would switch to Events & Edits.
+    if (observedUserId === null) return undefined;
+    if (this.loaded()?.participantId === observedUserId) return undefined;
     return newestActivityLogAttemptId(this.eventsList().data ?? []);
   });
 
