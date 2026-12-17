@@ -152,9 +152,7 @@ export class HistoryMode {
       this.memory.userChoseEventsOnly = false;
       this.choice.remember(input.navigationKey, 'events_and_edits');
       if (this.canShowEventsAndEdits(editsAttemptId, input)) {
-        this.memory.pendingEditsLoad = false;
-        this.memory.awaitingEditsAttempt = false;
-        this.memory.requestedAttemptId = undefined;
+        this.clearEditsWait();
         return { type: 'apply', mode: 'events_and_edits', clearExpansions: true };
       }
       const alreadyAsked = editsAttemptId !== undefined && editsAttemptId === this.memory.requestedAttemptId;
