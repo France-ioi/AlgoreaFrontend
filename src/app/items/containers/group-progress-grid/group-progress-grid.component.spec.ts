@@ -22,6 +22,27 @@ describe('GroupProgressGridComponent', () => {
   }
 
   const headers = (): string[] => Array.from(el.querySelectorAll('th.alg-table-th')).map(th => (th.textContent ?? '').trim());
+  const cellText = (cell: Element): string => (cell.textContent ?? '').replace(/\s+/g, '');
+
+  async function subGroupCells(averageScore: number): Promise<HTMLTableCellElement[]> {
+    await setup({
+      groups: [ { id: 'sg1', name: 'Students' } ],
+      groupsProgress: [ {
+        groupId: 'sg1',
+        itemId: 'root',
+        averageScore,
+        avgTimeSpent: 10,
+        avgHintsRequested: 0,
+        avgSubmissions: 1,
+        validationRate: 0.4,
+      } ],
+    });
+    fixture.componentInstance.onFilterChange('Groups');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return Array.from(el.querySelectorAll('td.user-progress-td'));
+  }
 
   it('builds columns from progress when the viewer only has info view, without listing children', async () => {
     await setup({ progress: bothProgress });
@@ -102,6 +123,32 @@ describe('GroupProgressGridComponent', () => {
   it('keeps titles as links when an attempt is available even if children are not listed', async () => {
     await setup({ currentResult: result(null), progress: bothProgress });
     expect(el.querySelectorAll('th.alg-table-th a').length).toBe(3);
+  });
+
+  it('shows the sub-group average score in the row when sub-groups are selected', async () => {
+    const cells = await subGroupCells(50);
+    expect(el.textContent).toContain('Students');
+    expect(cells.map(cellText)).toEqual([ '50' ]);
+  });
+
+  it('shows the success check for a sub-group average of 100', async () => {
+    const cells = await subGroupCells(100);
+    expect(cells.map(cellText)).toEqual([ '' ]);
+    expect(cells[0]?.querySelector('i.ph-check')).not.toBeNull();
+  });
+
+  it('shows an empty cell for a sub-group average of 0', async () => {
+    const cells = await subGroupCells(0);
+    expect(cells.map(cellText)).toEqual([ '' ]);
+    expect(cells[0]?.querySelector('i.ph-check')).toBeNull();
+    expect(cells[0]?.querySelector('alg-score-ring')).toBeNull();
+  });
+
+  it('shows the user score in the row', async () => {
+    await setup({ progress: bothProgress });
+    const cells = Array.from(el.querySelectorAll('td.user-progress-td'));
+    expect(cells.length).toBeGreaterThan(0);
+    expect(cells.every(cell => cellText(cell) === '50')).toBeTrue();
   });
 
   it('applies the same column rule when switching to teams', async () => {

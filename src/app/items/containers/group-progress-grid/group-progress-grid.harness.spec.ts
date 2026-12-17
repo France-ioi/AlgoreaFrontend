@@ -12,7 +12,7 @@ import { Group } from 'src/app/groups/models/group';
 import { ItemData } from '../../models/item-data';
 import { Item, GetItemByIdService } from 'src/app/data-access/get-item-by-id.service';
 import { GetItemChildrenService } from 'src/app/data-access/get-item-children.service';
-import { GetGroupProgressService, ParticipantProgresses } from 'src/app/data-access/get-group-progress.service';
+import { GetGroupProgressService, GroupProgresses, ParticipantProgresses } from 'src/app/data-access/get-group-progress.service';
 import { GetGroupDescendantsService } from 'src/app/data-access/get-group-descendants.service';
 import { GetGroupChildrenService } from 'src/app/groups/data-access/get-group-children.service';
 import { selectObservedGroupRouteAsItemRouteParameter } from 'src/app/models/routing/item-route-observation-selector';
@@ -79,6 +79,9 @@ export interface GroupProgressGridSetup {
   users?: { id: string, user: { login: string, firstName: string, lastName: string, groupId: string } }[],
   failingItems?: string[],
   teamsProgress?: ParticipantProgresses,
+  /** Direct children returned for the sub-groups filter. Only `id` and `name` are read. */
+  groups?: { id: string, name: string }[],
+  groupsProgress?: GroupProgresses,
   listChildren?: Observable<unknown[]>,
   allowsMultipleAttempts?: boolean,
   initialUrl?: string,
@@ -91,6 +94,7 @@ export interface GroupProgressGridHarness {
   listChildren: jasmine.Spy,
   getUsersProgress: jasmine.Spy,
   getTeamsProgress: jasmine.Spy,
+  getGroupsProgress: jasmine.Spy,
   getCSVData: jasmine.Spy,
   requestExport: jasmine.Spy,
 }
@@ -104,6 +108,10 @@ export async function setupGroupProgressGrid(s: GroupProgressGridSetup = {}): Pr
     return of(progress);
   });
   const getTeamsProgress = jasmine.createSpy('getTeamsProgress').and.callFake(() => of(s.teamsProgress ?? []));
+  const groupsProgress = s.groupsProgress ?? [];
+  const getGroupsProgress = jasmine.createSpy('getGroupsProgress').and.callFake(
+    (_groupId: string, _itemIds: string[], options?: { fromId?: string }) => of(options?.fromId ? [] : groupsProgress),
+  );
   const getCSVData = jasmine.createSpy('getCSVData').and.returnValue(NEVER);
   const getGroupResultsToken = jasmine.createSpy('getGroupResultsToken').and.returnValue(of({ groupResultsToken: 'tok', expiresIn: 60 }));
   const requestExport = jasmine.createSpy('requestExport').and.returnValue(NEVER);
@@ -149,11 +157,18 @@ export async function setupGroupProgressGrid(s: GroupProgressGridSetup = {}): Pr
           pageSizes: { users: { default: 50, max: 1000 }, teams: { default: 50, max: 1000 }, groups: { default: 10, max: 20 } },
           getUsersProgress,
           getTeamsProgress,
-          getGroupsProgress: (): Observable<[]> => of([]),
+          getGroupsProgress,
         },
       },
       { provide: GetGroupDescendantsService, useValue: { getUserDescendants: () => of(users), getTeamDescendants: () => of([]) } },
-      { provide: GetGroupChildrenService, useValue: { getGroupChildren: () => of([]) } },
+      {
+        provide: GetGroupChildrenService,
+        useValue: {
+          getGroupChildren: (
+            _groupId: string, _sort?: string[], _typesInclude?: string[], _typesExclude?: string[], options?: { fromId?: string },
+          ) => of(options?.fromId ? [] : (s.groups ?? [])),
+        },
+      },
     ],
   }).compileComponents();
 
@@ -178,5 +193,5 @@ export async function setupGroupProgressGrid(s: GroupProgressGridSetup = {}): Pr
   fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
-  return { fixture, el, listChildren, getUsersProgress, getTeamsProgress, getCSVData, requestExport };
+  return { fixture, el, listChildren, getUsersProgress, getTeamsProgress, getGroupsProgress, getCSVData, requestExport };
 }
