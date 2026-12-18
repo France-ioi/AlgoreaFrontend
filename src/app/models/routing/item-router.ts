@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { NavigationExtras, Router, UrlTree } from '@angular/router';
+import { from, Observable } from 'rxjs';
 import { itemRouteWith, RawItemRoute } from './item-route';
 import { selectObservedGroupRouteAsItemRouteParameter } from './item-route-observation-selector';
 import { APPCONFIG, AppConfig } from 'src/app/config';
@@ -31,19 +32,27 @@ export class ItemRouter {
    * If page is not given and we are currently on an item page, use the same page. Otherwise, default to '/'.
    * If `keepCurrentObservation` is given, we use the observation value from the current page.
    */
-  navigateTo(route: RawItemRoute, {
+  navigateTo(route: RawItemRoute, options: NavigateOptions = {}): void {
+    this.navigateAndReport(route, options).subscribe({ error: () => undefined });
+  }
+
+  /**
+   * Same navigation as `navigateTo`, reporting whether the router accepted it.
+   * False when a guard cancels it; errors from the router are reported as a failed observable.
+   */
+  navigateAndReport(route: RawItemRoute, {
     page,
     navExtras,
     loadAnswerIdAsCurrent,
     useCurrentObservation = false,
     // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     preventFullFrame = Boolean(typeof history.state === 'object' && history.state?.preventFullFrame),
-  }: NavigateOptions = {}): void {
+  }: NavigateOptions = {}): Observable<boolean> {
     if (useCurrentObservation) {
       route = itemRouteWith(route, this.observedGroupRouteAsItemRouteParameter());
     }
     const state: ItemNavigationState = { preventFullFrame, loadAnswerIdAsCurrent };
-    void this.router.navigate(this.routeAsUrlCommand(route, page), { ...navExtras, state });
+    return from(this.router.navigate(this.routeAsUrlCommand(route, page), { ...navExtras, state }));
   }
 
   /**

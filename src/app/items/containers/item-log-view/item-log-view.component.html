@@ -71,9 +71,9 @@
               class="alg-table-td history-edits-cell"
               cdk-cell
               *cdkCellDef="let rowData; let i = index"
-              [class.history-edits-stem]="editSpanMarks()[i] === 'stem'"
-              [class.history-edits-line]="editSpanMarks()[i] === 'line'"
-              [class.history-edits-end]="editSpanMarks()[i] === 'end'"
+              [class.history-edits-stem]="history.spanMarks()[i] === 'stem'"
+              [class.history-edits-line]="history.spanMarks()[i] === 'line'"
+              [class.history-edits-end]="history.spanMarks()[i] === 'end'"
             >
               @if (
                 rowData.kind === 'checkpoint'
@@ -82,15 +82,15 @@
                 <button
                   type="button"
                   class="history-edits-toggle"
-                  [attr.aria-expanded]="expansion.isExpanded(rowData.checkpoint.id)"
-                  [attr.aria-label]="expansion.toggleLabel(rowData)"
-                  [disabled]="expansion.loadingCheckpointId() === rowData.checkpoint.id"
-                  (click)="toggleCheckpoint(rowData)"
+                  [attr.aria-expanded]="history.isExpanded(rowData.checkpoint.id)"
+                  [attr.aria-label]="history.toggleLabel(rowData)"
+                  [disabled]="history.loadingCheckpointId() === rowData.checkpoint.id"
+                  (click)="history.toggle(rowData)"
                 >
                   <i
                     class="ph"
-                    [class.ph-caret-down]="expansion.isExpanded(rowData.checkpoint.id)"
-                    [class.ph-caret-right]="!expansion.isExpanded(rowData.checkpoint.id)"
+                    [class.ph-caret-down]="history.isExpanded(rowData.checkpoint.id)"
+                    [class.ph-caret-right]="!history.isExpanded(rowData.checkpoint.id)"
                     aria-hidden="true"
                   ></i>
                 </button>
@@ -104,7 +104,7 @@
                 @switch (column.field) {
                   @case ('activityType') {
                     @if (rowData.kind === 'checkpoint') {
-                      @let caption = checkpointCaption(rowData, expansion.isExpanded(rowData.checkpoint.id));
+                      @let caption = history.checkpointCaption(rowData);
                       <div class="item-title-section">
                         <div class="item-title-section-left">
                           <i class="item-icon ph-duotone ph-floppy-disk"></i>
@@ -115,18 +115,14 @@
                             <span class="history-chars-removed">-{{ caption.removed }}</span>
                           </p>
                           <div class="history-row-actions">
-                            <button type="button" class="alg-link" (click)="onRestore(rowData.checkpoint.id)">
-                              @if (restoreOpensReadOnly()) {
-                                <ng-container i18n>Show</ng-container>
-                              } @else {
-                                <ng-container i18n>Restore</ng-container>
-                              }
+                            <button type="button" class="alg-link" (click)="history.open(rowData.checkpoint.id)">
+                              {{ history.actionLabel() }}
                             </button>
                           </div>
                         </div>
                       </div>
                     } @else if (rowData.kind === 'edit') {
-                      @let caption = editCaption(rowData.edit);
+                      @let caption = history.editCaption(rowData.edit);
                       <div class="item-title-section">
                         <div class="item-title-section-left">
                           <i class="item-icon ph ph-floppy-disk"></i>
@@ -137,12 +133,8 @@
                             <span class="history-chars-removed">-{{ caption.removed }}</span>
                           </p>
                           <div class="history-row-actions">
-                            <button type="button" class="alg-link" (click)="onRestore(rowData.edit.id)">
-                              @if (restoreOpensReadOnly()) {
-                                <ng-container i18n>Show</ng-container>
-                              } @else {
-                                <ng-container i18n>Restore</ng-container>
-                              }
+                            <button type="button" class="alg-link" (click)="history.open(rowData.edit.id)">
+                              {{ history.actionLabel() }}
                             </button>
                           </div>
                         </div>
@@ -216,7 +208,7 @@
     </div>
     @if (
       (mode() === 'events' && (datapager.canLoadMore$ | async))
-      || (mode() === 'events_and_edits' && editsCanLoadMore())
+      || (mode() === 'events_and_edits' && history.canLoadMore())
     ) {
       <div class="alg-table-load-more">
         <button

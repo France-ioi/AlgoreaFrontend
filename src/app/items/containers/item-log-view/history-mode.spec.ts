@@ -4,11 +4,11 @@ import { LoadedItemTask } from '../../services/item-loaded-task-registry';
 import { Task } from '../../api/task-proxy';
 
 function ownLoaded(attemptId = '0'): LoadedItemTask {
-  return { task: {} as Task, attemptId, savesEditorHistory: true };
+  return { task: {} as Task, attemptId, savesEditorHistory: true, readOnly: false };
 }
 
 function observedLoaded(participantId: string, attemptId = '0'): LoadedItemTask {
-  return { task: {} as Task, attemptId, savesEditorHistory: true, participantId };
+  return { task: {} as Task, attemptId, savesEditorHistory: true, readOnly: false, participantId };
 }
 
 function shown(update: HistoryUpdate): Pick<HistoryUpdate, 'mode' | 'controlVisible' | 'taskLoad'> {
