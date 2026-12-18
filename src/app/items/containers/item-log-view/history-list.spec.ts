@@ -87,7 +87,8 @@ describe('HistoryList', () => {
     } as ItemData);
     const mode = signal<HistoryViewMode>('events_and_edits');
     const editsAttemptId = signal<string | undefined>('7');
-    list.connect({ itemData, mode, editsAttemptId });
+    const observedUserId = signal<string | null>(null);
+    list.connect({ itemData, mode, editsAttemptId, observedUserId });
   });
 
   function load(): void {
@@ -148,6 +149,8 @@ describe('HistoryList', () => {
       readOnly: true,
     });
 
+    expect(list.actionLabel()).toBe('Show');
+    registry.clear();
     expect(list.actionLabel()).toBe('Show');
   });
 

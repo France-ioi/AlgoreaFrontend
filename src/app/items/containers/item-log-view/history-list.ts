@@ -4,7 +4,6 @@ import { Store } from '@ngrx/store';
 import { of, Subject } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 import { ActivityLogService } from 'src/app/data-access/activity-log.service';
-import { isUser } from 'src/app/models/routing/group-route';
 import { ActionFeedbackService } from 'src/app/services/action-feedback.service';
 import { UserSessionService } from 'src/app/services/user-session.service';
 import { fromObservation } from 'src/app/store/observation';
@@ -26,6 +25,8 @@ export interface HistoryListInput {
   itemData: Signal<ItemData>,
   mode: Signal<HistoryViewMode>,
   editsAttemptId: Signal<string | undefined>,
+  /** Same observed user the page mode already computed. Null on own History and for a group. */
+  observedUserId: Signal<string | null>,
 }
 
 /**
@@ -43,8 +44,9 @@ export class HistoryList {
   private opener = inject(HistoryElementOpener, { optional: true });
 
   private readonly loadedTask = toSignal(this.registry?.snapshot$ ?? of(null), { initialValue: null });
-  private readonly observedGroupRoute = this.store.selectSignal(fromObservation.selectObservedGroupRoute);
   private readonly observedGroupId$ = this.store.select(fromObservation.selectObservedGroupId);
+  /** Kept across registry.clear() so a remount does not flip Show back to Restore. */
+  private readonly shownReadOnly = signal(false);
 
   private readonly expansion = new HistoryCheckpointExpansion();
   private readonly editsReload$ = new Subject<void>();
@@ -54,7 +56,8 @@ export class HistoryList {
   readonly state = signal<FetchState<HistoryListRow[]>>(fetchingState());
   readonly canLoadMore = signal(false);
   /** Show when the loaded task is read-only, Restore when it is editable. */
-  readonly opensReadOnly = computed(() => this.loadedTask()?.readOnly === true);
+  readonly opensReadOnly = computed(() => this.shownReadOnly());
+  readonly actionLabel = computed(() => (this.opensReadOnly() ? $localize`Show` : $localize`Restore`));
   readonly rows = computed((): HistoryDisplayRow[] => {
     const data = this.state().data;
     if (!data) return [];
@@ -63,6 +66,10 @@ export class HistoryList {
   readonly spanMarks = computed((): EditSpanMark[] => editSpanLine(this.rows()));
 
   constructor() {
+    this.registry?.snapshot$.pipe(takeUntilDestroyed()).subscribe(loaded => {
+      if (loaded) this.shownReadOnly.set(loaded.readOnly);
+    });
+
     this.facade = new HistoryEditsFacade(
       state => this.state.set(state),
       canLoadMore => this.canLoadMore.set(canLoadMore),
@@ -100,10 +107,6 @@ export class HistoryList {
 
   connect(input: HistoryListInput): void {
     this.input = input;
-  }
-
-  actionLabel(): string {
-    return this.opensReadOnly() ? $localize`Show` : $localize`Restore`;
   }
 
   checkpointCaption(row: HistoryListCheckpointRow): HistoryRowCaption {
@@ -161,22 +164,15 @@ export class HistoryList {
   }
 
   open(elementId: number): void {
-    const attemptId = this.input?.editsAttemptId();
-    const data = this.input?.itemData();
-    if (!attemptId || !data) return;
+    const input = this.input;
+    if (!input) return;
+    const attemptId = input.editsAttemptId();
+    if (!attemptId) return;
     this.opener?.open({
       elementId,
       attemptId,
-      route: data.route,
-      observedUserId: this.observedUserId(),
+      route: input.itemData().route,
+      observedUserId: input.observedUserId(),
     });
-  }
-
-  /** Item route wins over the store. Null on own History and when observing a group. */
-  private observedUserId(): string | null {
-    const fromItem = this.input?.itemData().route.observedGroup;
-    if (fromItem?.isUser) return fromItem.id;
-    const route = this.observedGroupRoute();
-    return route && isUser(route) ? route.id : null;
   }
 }

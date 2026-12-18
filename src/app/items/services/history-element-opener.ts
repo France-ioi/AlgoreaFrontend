@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, Observable, ReplaySubject, of, Subject } from 'rxjs';
-import { catchError, filter, map, switchMap, take } from 'rxjs/operators';
+import { EMPTY, Observable, of, ReplaySubject, Subject } from 'rxjs';
+import { catchError, defaultIfEmpty, filter, map, switchMap, take } from 'rxjs/operators';
 import { itemRouteWith, RawItemRoute } from 'src/app/models/routing/item-route';
 import { ItemRouter } from 'src/app/models/routing/item-router';
 import { Task } from '../api/task-proxy';
@@ -16,9 +16,10 @@ export interface HistoryElementOpen {
   observedUserId: string | null,
 }
 
-interface LoadedTaskSource {
-  loadedTask$: Observable<Task>,
-  attemptId$: Observable<string | undefined>,
+interface TaskLoadedForAttempt {
+  task: Task,
+  /** Attempt id that was current when this task finished loading. */
+  attemptId: string | undefined,
 }
 
 /**
@@ -37,7 +38,8 @@ export class HistoryElementOpener {
   private destroyRef = inject(DestroyRef);
 
   private generation = 0;
-  private readonly sources = new ReplaySubject<LoadedTaskSource>(1);
+  /** Latest task, paired with the attempt it loaded under. A later configure() does not rewrite it. */
+  private readonly loads = new ReplaySubject<TaskLoadedForAttempt>(1);
   private readonly pending = new Subject<HistoryElementOpen | null>();
 
   constructor() {
@@ -47,9 +49,20 @@ export class HistoryElementOpener {
     ).subscribe();
   }
 
-  /** Live task and attempt from the current task service. A later service replaces the previous one. */
+  /**
+   * Live task and attempt from the current task service. A later service is watched too.
+   * The attempt is the one current when the task loads, not a configure() that moves the id
+   * before the display restarts. That restart's task is a later load.
+   */
   watch(loadedTask$: Observable<Task>, attemptId$: Observable<string | undefined>): void {
-    this.sources.next({ loadedTask$, attemptId$ });
+    loadedTask$.pipe(
+      catchError(() => EMPTY),
+      switchMap(task => attemptId$.pipe(
+        take(1),
+        map(attemptId => ({ task, attemptId })),
+      )),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(load => this.loads.next(load));
   }
 
   open(request: HistoryElementOpen): void {
@@ -87,19 +100,15 @@ export class HistoryElementOpener {
   }
 
   private reloadWhenReady(open: HistoryElementOpen): Observable<void> {
-    return this.sources.pipe(
-      switchMap(({ loadedTask$, attemptId$ }) => loadedTask$.pipe(
-        catchError(() => EMPTY),
-        switchMap(task => attemptId$.pipe(
-          filter(attemptId => attemptId === open.attemptId),
-          take(1),
-          switchMap(() => task.reloadHistory({ elementId: open.elementId }).pipe(
-            catchError(() => EMPTY),
-            map(() => undefined),
-          )),
-        )),
-      )),
+    return this.loads.pipe(
+      filter(load => load.attemptId === open.attemptId),
       take(1),
+      switchMap(load => load.task.reloadHistory({ elementId: open.elementId }).pipe(
+        catchError(() => EMPTY),
+        // An error completes without a value. Emit anyway so this open is consumed and a later
+        // task service does not replay it.
+        defaultIfEmpty(undefined),
+      )),
     );
   }
 }

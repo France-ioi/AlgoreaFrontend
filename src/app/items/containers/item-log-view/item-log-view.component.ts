@@ -170,6 +170,7 @@ export class ItemLogViewComponent {
       itemData: this.itemData,
       mode: this.mode,
       editsAttemptId: this.editsAttemptId,
+      observedUserId: this.pageMode.observedUserId,
     });
     this.destroyRef.onDestroy(() => {
       this.store.dispatch(fromItemContent.backLinkActions.clear());

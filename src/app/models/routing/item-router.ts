@@ -33,6 +33,7 @@ export class ItemRouter {
    * If `keepCurrentObservation` is given, we use the observation value from the current page.
    */
   navigateTo(route: RawItemRoute, options: NavigateOptions = {}): void {
+    // Keep the void signature. A guard returns false; a router rejection is ignored, as the old floating promise was.
     this.navigateAndReport(route, options).subscribe({ error: () => undefined });
   }
 
