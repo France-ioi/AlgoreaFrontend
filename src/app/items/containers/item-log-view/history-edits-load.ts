@@ -5,7 +5,7 @@ import { Task } from 'src/app/items/api/task-proxy';
 import { TaskHistory } from 'src/app/items/api/types';
 import { errorState, FetchState, readyState } from 'src/app/utils/state';
 import { HistoryEditsPager, historyEditsFetchSize } from './history-edits-pager';
-import { HistoryListRow } from './history-list-merge';
+import { HistoryListRow, isOwnCurrentAnswer } from './history-list-merge';
 
 export function fetchAttemptActivityLog(
   activityLogService: ActivityLogService,
@@ -73,7 +73,7 @@ export interface EditsListData {
 }
 
 function keepEvent(profileId: string): (log: ActivityLogs[number]) => boolean {
-  return (log): boolean => !(log.activityType === 'current_answer' && log.participant.id === profileId);
+  return (log): boolean => !isOwnCurrentAnswer(log, profileId);
 }
 
 export function loadEditsFirstPage(options: {

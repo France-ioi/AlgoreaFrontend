@@ -73,6 +73,7 @@ function loaded(participantId?: string, attemptId = '7'): LoadedItemTask {
     task: {} as Task,
     attemptId,
     savesEditorHistory: true,
+    readOnly: false,
     ...(participantId ? { participantId } : {}),
   };
 }

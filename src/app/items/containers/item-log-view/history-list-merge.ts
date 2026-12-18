@@ -57,9 +57,14 @@ export function mergeEventsAndCheckpoints(
   });
 }
 
+/** The signed-in user's live answer is left out of both History lists. */
+export function isOwnCurrentAnswer(log: ActivityLogs[number], signedInGroupId: string): boolean {
+  return log.activityType === 'current_answer' && log.participant.id === signedInGroupId;
+}
+
 export function activityLogsToEventRows(logs: ActivityLogs, profileId: string): HistoryListRow[] {
   return logs
-    .filter(log => !(log.activityType === 'current_answer' && log.participant.id === profileId))
+    .filter(log => !isOwnCurrentAnswer(log, profileId))
     .map(event => ({ kind: 'event', at: event.at, event }));
 }
 

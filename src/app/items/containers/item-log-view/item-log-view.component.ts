@@ -1,9 +1,9 @@
-import { Component, computed, DestroyRef, input, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, DestroyRef, input, inject } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ItemData } from '../../models/item-data';
 import { ActivityLogs, ActivityLogService } from 'src/app/data-access/activity-log.service';
-import { combineLatest, Observable, of, Subject } from 'rxjs';
-import { distinctUntilChanged, switchMap, map } from 'rxjs/operators';
+import { combineLatest, Observable, of } from 'rxjs';
+import { distinctUntilChanged, map } from 'rxjs/operators';
 import { UserSessionService } from 'src/app/services/user-session.service';
 import { DataPager } from 'src/app/utils/data-pager';
 import { ActionFeedbackService } from 'src/app/services/action-feedback.service';
@@ -34,25 +34,21 @@ import { SelectionComponent } from 'src/app/ui-components/selection/selection.co
 import { ItemLoadedTaskRegistry } from '../../services/item-loaded-task-registry';
 import { FetchState, fetchingState, mapStateData } from 'src/app/utils/state';
 import { HistoryListRow, activityLogsToEventRows } from './history-list-merge';
-import { checkpointCaption, editCaption } from './history-checkpoint-caption';
-import { editSpanLine, HistoryDisplayRow, insertExpandedEdits } from './history-list-edits';
-import { HistoryCheckpointExpansion } from './history-checkpoint-expansion';
+import { HistoryDisplayRow } from './history-list-edits';
 import { HistoryPageMode } from './history-page-mode';
-import { HistoryEditsFacade } from './history-edits-facade';
-import { fetchAllActivityLog, fetchAttemptActivityLog$ } from './history-edits-load';
+import { fetchAllActivityLog } from './history-edits-load';
 import { historyEditsPageSize } from './history-edits-pager';
 import { HistoryLogColumn, historyLogColumns } from './history-log-columns';
 import { attemptNumberForLabel, historyModeOptions } from './history-view-mode';
-import { HistoryTaskLoad, HistoryTaskLoadRequest, historyTaskLoadFor } from '../../services/history-task-load.request';
-import { HistoryRestoreRequest } from '../../services/history-restore.request';
+import { HistoryTaskLoad, HistoryTaskLoadRequest } from '../../services/history-task-load.request';
 import { HistoryModeChoice } from '../../services/history-mode-choice';
-import { opensTaskReadOnly } from 'src/app/items/models/task-read-only';
-import { areSubmissionsClosedFor } from 'src/app/items/models/attempts';
+import { HistoryList } from './history-list';
 
 @Component({
   selector: 'alg-item-log-view',
   templateUrl: './item-log-view.component.html',
   styleUrl: './item-log-view.component.scss',
+  providers: [ HistoryList ],
   imports: [
     LoadingComponent, ErrorComponent, RouterLink, ScoreRingComponent, AsyncPipe,
     ItemRoutePipe, ItemRouteWithExtraPipe, RouteUrlPipe, UserLinkWithActionsComponent,
@@ -65,20 +61,20 @@ export class ItemLogViewComponent {
   private store = inject(Store);
   private activityLogService = inject(ActivityLogService);
   private sessionService = inject(UserSessionService);
-  private actionFeedbackService = inject(ActionFeedbackService);
+  private actionFeedback = inject(ActionFeedbackService);
   private router = inject(Router);
   private itemRouter = inject(ItemRouter);
   private loadedTaskRegistry = inject(ItemLoadedTaskRegistry, { optional: true });
   private historyTaskLoad = inject(HistoryTaskLoadRequest, { optional: true });
-  private restoreRequest = inject(HistoryRestoreRequest, { optional: true });
   private modeChoice = inject(HistoryModeChoice, { optional: true }) ?? new HistoryModeChoice();
   private destroyRef = inject(DestroyRef);
+  readonly history = inject(HistoryList);
 
   itemData = input.required<ItemData>();
 
   observedGroupId$ = this.store.select(fromObservation.selectObservedGroupId);
   isObserving$ = this.store.select(fromObservation.selectIsObserving);
-  isObserving = this.store.selectSignal(fromObservation.selectIsObserving);
+  private readonly isObserving = this.store.selectSignal(fromObservation.selectIsObserving);
   observedGroupRoute = this.store.selectSignal(fromObservation.selectObservedGroupRoute);
   readonly backLink = this.store.selectSignal(fromItemContent.selectBackLink);
   readonly observedGroupInfo = this.store.selectSignal(fromObservation.selectObservedGroupInfo);
@@ -94,23 +90,6 @@ export class ItemLogViewComponent {
   private readonly loadedTask$ = this.loadedTaskRegistry?.snapshot$ ?? of(null);
   readonly loadedTask = toSignal(this.loadedTask$, { initialValue: null });
 
-  readonly expansion = new HistoryCheckpointExpansion();
-  private readonly editsReload$ = new Subject<void>();
-  readonly editsState = signal<FetchState<HistoryListRow[]>>(fetchingState());
-  readonly editsCanLoadMore = signal(false);
-  private readonly editsFacade = new HistoryEditsFacade(
-    state => this.editsState.set(state),
-    canLoadMore => this.editsCanLoadMore.set(canLoadMore),
-    () => this.actionFeedbackService.error($localize`Could not load more logs, are you connected to the internet?`),
-    this.sessionService.userProfile$.pipe(map(profile => profile.groupId)),
-    (attemptId, latest) => fetchAttemptActivityLog$(
-      this.activityLogService,
-      this.itemData().item.id,
-      attemptId,
-      this.store.select(fromObservation.selectObservedGroupId),
-      latest,
-    ),
-  );
   private readonly navigationKey = computed(() => {
     const data = this.itemData();
     const observed = this.observedGroupRoute();
@@ -128,7 +107,7 @@ export class ItemLogViewComponent {
       ),
     pageSize: historyEditsPageSize,
     onLoadMoreError: (): void => {
-      this.actionFeedbackService.error($localize`Could not load more logs, are you connected to the internet?`);
+      this.actionFeedbackError();
     },
   });
 
@@ -148,24 +127,16 @@ export class ItemLogViewComponent {
     this.observedGroupRoute,
     this.eventsListState,
     {
-      clearExpansions: (): void => this.expansion.clear(),
+      clearExpansions: (): void => this.history.clearExpansions(),
       resetRows: (): void => this.resetRows(),
-      showEditsLoading: (): void => this.editsState.set(fetchingState()),
-      reloadEdits: (): void => this.editsReload$.next(),
+      showEditsLoading: (): void => this.history.showLoading(),
+      reloadEdits: (): void => this.history.reload(),
       requestTaskLoad: (load: HistoryTaskLoad): void => this.requestTaskLoad(load),
     },
   );
   readonly mode = this.pageMode.mode;
   readonly editsAttemptId = this.pageMode.editsAttemptId;
   readonly showModeSelection = this.pageMode.showModeSelection;
-  /** Whether a checkpoint/history-element button opens the task read-only ("Show") rather than editable ("Restore"). */
-  readonly restoreOpensReadOnly = computed(() => {
-    // Opening from History always clears the route's answer. Own History loads the URL attempt (the current result).
-    const submissionsClosed = areSubmissionsClosedFor(this.itemData().currentResult);
-    return opensTaskReadOnly(
-      {}, historyTaskLoadFor(this.editsAttemptId() ?? '', this.pageMode.observedUserId()), submissionsClosed,
-    );
-  });
 
   readonly modeOptions = computed(() =>
     historyModeOptions(attemptNumberForLabel(this.itemData().results, this.editsAttemptId()))
@@ -175,18 +146,14 @@ export class ItemLogViewComponent {
   );
 
   readonly listState = computed((): FetchState<HistoryListRow[]> => {
-    if (this.mode() === 'events_and_edits') return this.editsState();
+    if (this.mode() === 'events_and_edits') return this.history.state();
     return this.eventsListState();
   });
 
   readonly displayedRows = computed((): HistoryDisplayRow[] => {
-    const rows = this.listState().data;
-    if (!rows) return [];
-    if (this.mode() !== 'events_and_edits') return rows;
-    return insertExpandedEdits(rows, this.expansion.expandedEdits());
+    if (this.mode() !== 'events_and_edits') return this.eventsListState().data ?? [];
+    return this.history.rows();
   });
-
-  readonly editSpanMarks = computed(() => editSpanLine(this.displayedRows()));
 
   readonly columns$ = combineLatest([
     this.item$.pipe(distinctUntilChanged()),
@@ -199,56 +166,29 @@ export class ItemLogViewComponent {
   });
 
   constructor() {
-    this.destroyRef.onDestroy(() => {
-      this.editsFacade.destroy();
-      this.store.dispatch(fromItemContent.backLinkActions.clear());
-      this.editsReload$.complete();
+    this.history.connect({
+      itemData: this.itemData,
+      mode: this.mode,
+      editsAttemptId: this.editsAttemptId,
+      observedUserId: this.pageMode.observedUserId,
     });
-
-    this.editsReload$.pipe(
-      switchMap(() => {
-        const loaded = this.loadedTask();
-        const previous = this.editsState().data;
-        this.editsState.set(fetchingState(previous));
-        return this.editsFacade.reload(
-          loaded?.task,
-          this.editsAttemptId(),
-          loaded?.savesEditorHistory,
-          loaded?.attemptId,
-        );
-      }),
-      takeUntilDestroyed(),
-    ).subscribe(state => this.editsState.set(state));
+    this.destroyRef.onDestroy(() => {
+      this.store.dispatch(fromItemContent.backLinkActions.clear());
+    });
   }
 
   refresh(): void {
-    this.expansion.clear();
-    if (this.mode() === 'events_and_edits') this.editsReload$.next();
-    else this.resetRows();
+    if (this.mode() === 'events_and_edits') this.history.refresh();
+    else {
+      this.history.clearExpansions();
+      this.resetRows();
+    }
   }
 
   onModeChange(index: number): void {
     const option = this.modeOptions()[index];
     if (!option) return;
     this.pageMode.choose(option.value);
-  }
-
-  toggleCheckpoint(row: HistoryListRow & { kind: 'checkpoint' }): void {
-    this.expansion.toggle(row, this.loadedTask()?.task, this.editsState().data, this.destroyRef, () =>
-      this.actionFeedbackService.error($localize`Could not load edits. Are you connected to the internet?`));
-  }
-
-  onRestore(elementId: number): void {
-    const attemptId = this.editsAttemptId() ?? this.itemData().route.attemptId;
-    if (!attemptId) return;
-    this.requestTaskLoad(historyTaskLoadFor(attemptId, this.pageMode.observedUserId()));
-    this.restoreRequest?.queue(elementId, attemptId);
-    const route = this.itemData().route.attemptId === attemptId
-      ? this.itemData().route
-      : itemRouteWith(this.itemData().route, { attemptId });
-    this.itemRouter.navigateTo(itemRouteWith(route, { answer: undefined }), {
-      page: [ 'task', 'editor' ], useCurrentObservation: true,
-    });
   }
 
   resetRows(): void {
@@ -260,10 +200,7 @@ export class ItemLogViewComponent {
       this.datapager.load();
       return;
     }
-    const loaded = this.loadedTask();
-    this.editsFacade.loadMore(
-      this.editsState().isFetching, this.editsState().data, loaded?.task, this.editsAttemptId(),
-    );
+    this.history.loadMore();
   }
 
   onViewAnswer(): void {
@@ -280,13 +217,15 @@ export class ItemLogViewComponent {
     return this.itemRouter.url(itemRouteWith(this.itemData().route, { observedGroup: { id: user.id, isUser: true } }));
   }
 
-  readonly checkpointCaption = checkpointCaption;
   readonly activityRowMark = activityRowMark;
-  readonly editCaption = editCaption;
+
+  private actionFeedbackError(): void {
+    this.actionFeedback.error($localize`Could not load more logs, are you connected to the internet?`);
+  }
 
   /**
-   * Ask the item host to mount the attempt. When observing a user, load their attempt read-only
-   * (observed-user token). Aligns the URL attempt first when it differs from the edits attempt.
+   * Ask the item host to mount the attempt while History stays open.
+   * When observing a user, load their attempt read-only. Aligns the URL attempt when it differs.
    */
   private requestTaskLoad(load: HistoryTaskLoad): void {
     if (this.itemData().route.attemptId !== load.attemptId) {
