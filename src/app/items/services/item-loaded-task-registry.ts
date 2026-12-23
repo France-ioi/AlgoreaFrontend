@@ -12,6 +12,8 @@ export interface LoadedItemTask {
    * Undefined means the signed-in user's own token — must not count as the observed user's task.
    */
   participantId?: string,
+  /** The read-only flag of the config this task was actually given. */
+  readOnly: boolean,
 }
 
 /**
