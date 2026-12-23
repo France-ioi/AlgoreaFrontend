@@ -50,6 +50,21 @@ describe('AlgErrorHandler.handleError', () => {
     handler.handleError(new Error('boom'));
     expect(captureException).toHaveBeenCalledTimes(1);
     expect(showReportDialog).toHaveBeenCalledTimes(1);
+    expect(showReportDialog.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+      eventId: 'event-id',
+      lang: 'en',
+      title: 'It looks like we’re having issues.',
+      subtitle: 'Our team has been notified.',
+      subtitle2: 'If you’d like to help, tell us what happened below.',
+      labelName: 'Name',
+      labelEmail: 'Email',
+      labelComments: 'What happened?',
+      labelClose: 'Close',
+      labelSubmit: 'Submit',
+      errorGeneric: 'An unknown error occurred while submitting your report. Please try again.',
+      errorFormEntry: 'Some fields were invalid. Please correct the errors and try again.',
+      successMessage: 'Your feedback has been sent. Thank you!',
+    }));
   });
 
   it('should not show the dialog twice for the same error', () => {
@@ -57,5 +72,35 @@ describe('AlgErrorHandler.handleError', () => {
     handler.handleError(new Error('boom'));
     expect(captureException).toHaveBeenCalledTimes(2);
     expect(showReportDialog).toHaveBeenCalledTimes(1);
+  });
+
+  describe('crash modal language', () => {
+    let previousLocale: string | undefined;
+
+    beforeEach(() => {
+      previousLocale = $localize.locale;
+    });
+
+    afterEach(() => {
+      $localize.locale = previousLocale;
+    });
+
+    it('should pass the compiled locale as the dialog language', () => {
+      $localize.locale = 'fr';
+      handler.handleError(new Error('boom'));
+      expect(showReportDialog.calls.mostRecent().args[0].lang).toBe('fr');
+    });
+
+    it('should pass en when the compiled locale is missing', () => {
+      $localize.locale = undefined;
+      handler.handleError(new Error('boom'));
+      expect(showReportDialog.calls.mostRecent().args[0].lang).toBe('en');
+    });
+
+    it('should pass en when the compiled locale is empty', () => {
+      $localize.locale = '';
+      handler.handleError(new Error('boom'));
+      expect(showReportDialog.calls.mostRecent().args[0].lang).toBe('en');
+    });
   });
 });

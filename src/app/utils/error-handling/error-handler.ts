@@ -33,7 +33,23 @@ export class AlgErrorHandler extends ErrorHandler {
     if (!this.isDialogOpen && !this.reportedErrors.includes(error.toString())) {
       this.isDialogOpen = true;
       this.reportedErrors.push(error.toString());
-      sentryReporter.showReportDialog({ eventId, onClose: () => this.isDialogOpen = false });
+      sentryReporter.showReportDialog({
+        eventId,
+        onClose: () => this.isDialogOpen = false,
+        lang: crashModalLanguage(),
+        // English source matches Sentry’s hosted dialog copy, including U+2019 in “we’re” / “you’d”.
+        title: $localize`It looks like we’re having issues.`,
+        subtitle: $localize`Our team has been notified.`,
+        subtitle2: $localize`If you’d like to help, tell us what happened below.`,
+        labelName: $localize`Name`,
+        labelEmail: $localize`Email`,
+        labelComments: $localize`What happened?`,
+        labelClose: $localize`Close`,
+        labelSubmit: $localize`Submit`,
+        errorGeneric: $localize`An unknown error occurred while submitting your report. Please try again.`,
+        errorFormEntry: $localize`Some fields were invalid. Please correct the errors and try again.`,
+        successMessage: $localize`Your feedback has been sent. Thank you!`,
+      });
     }
   }
 
@@ -41,4 +57,10 @@ export class AlgErrorHandler extends ErrorHandler {
     return isChunkLoadingErrorMessage(convertToError(err).message);
   }
 
+}
+
+/** Compiled build locale (`$localize.locale`), not the URL, browser, or HTML `lang`. */
+function crashModalLanguage(): string {
+  const locale = typeof $localize !== 'undefined' ? $localize.locale : undefined;
+  return locale ? locale : 'en';
 }
