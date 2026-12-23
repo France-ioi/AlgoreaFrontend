@@ -4,7 +4,7 @@ import { websocketClientActions } from 'src/app/store/websocket';
 import { notificationApiActions, notificationWebsocketActions } from './notification.actions';
 import { ForumNewMessageNotification, ItemsUnlockedNotification } from 'src/app/models/notification';
 import { NotificationHttpService } from 'src/app/data-access/notification.service';
-import { EMPTY, of, toArray } from 'rxjs';
+import { EMPTY, of, throwError, toArray } from 'rxjs';
 import { AppConfig } from 'src/app/config';
 import { fromForum } from 'src/app/forum/store';
 import { UnlockedItemsDialogService } from 'src/app/items/services/unlocked-items-dialog.service';
@@ -228,6 +228,64 @@ describe('notificationWebsocketEffect', () => {
           expect(action).toEqual(notificationWebsocketActions.notificationReceived({
             notification: { ...itemsUnlockedNotification, readTime: jasmine.any(Number) as unknown as number },
           }));
+          done();
+        },
+      });
+    });
+  });
+
+  it('opens the unlock dialog, stores, and marks read even when unlocked-item title fetches fail', done => {
+    testScheduler.run(({ hot, cold }) => {
+      getItemByIdSpy.get.and.returnValue(throwError(() => new Error('item fetch failed')));
+      const wsMessage = { action: 'notification.new', notification: itemsUnlockedNotification };
+      const actions$ = hot('-a|', {
+        a: websocketClientActions.messageReceived({ message: wsMessage }),
+      });
+      const store$ = {
+        select: (selector: unknown) => {
+          if (selector === fromForum.selectThreadStatus) return cold('a|', { a: undefined });
+          return cold('a|', { a: { contentType: 'activity', id: 'task-1', path: [ 'root', 'chapter-1' ], attemptId: '0' } });
+        },
+      } as never;
+
+      runEffect(actions$, store$).subscribe({
+        next: action => {
+          expect(unlockedItemsDialogSpy.open).toHaveBeenCalled();
+          expect(notificationServiceSpy.markAsRead).toHaveBeenCalledWith(321);
+          expect(action).toEqual(notificationWebsocketActions.notificationReceived({
+            notification: { ...itemsUnlockedNotification, readTime: jasmine.any(Number) as unknown as number },
+          }));
+          done();
+        },
+      });
+    });
+  });
+
+  it('opens the unlock dialog, stores, and marks read when the title fetch stream errors', done => {
+    testScheduler.run(({ hot, cold }) => {
+      getItemByIdSpy.get.and.throwError('item fetch exploded');
+      const wsMessage = { action: 'notification.new', notification: itemsUnlockedNotification };
+      const actions$ = hot('-a|', {
+        a: websocketClientActions.messageReceived({ message: wsMessage }),
+      });
+      const store$ = {
+        select: (selector: unknown) => {
+          if (selector === fromForum.selectThreadStatus) return cold('a|', { a: undefined });
+          return cold('a|', { a: { contentType: 'activity', id: 'task-1', path: [ 'root', 'chapter-1' ], attemptId: '0' } });
+        },
+      } as never;
+
+      runEffect(actions$, store$).subscribe({
+        next: action => {
+          expect(unlockedItemsDialogSpy.open).toHaveBeenCalled();
+          expect(notificationServiceSpy.markAsRead).toHaveBeenCalledWith(321);
+          expect(action).toEqual(notificationWebsocketActions.notificationReceived({
+            notification: { ...itemsUnlockedNotification, readTime: jasmine.any(Number) as unknown as number },
+          }));
+          done();
+        },
+        error: () => {
+          fail('in-path unlock handling must not fail the websocket effect');
           done();
         },
       });

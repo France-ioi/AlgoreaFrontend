@@ -75,6 +75,14 @@ export class NotificationBellComponent {
     });
   }
 
+  refreshUnlockedSummaries(): void {
+    const state = this.notificationsState();
+    if (!state.isReady) return;
+    for (const notification of state.data) {
+      if (isItemsUnlockedNotification(notification)) this.loadUnlockedSummary(notification);
+    }
+  }
+
   notificationsState = computed(() =>
     mapStateData(this.rawState(), data => data.filter(isDisplayableNotification))
   );

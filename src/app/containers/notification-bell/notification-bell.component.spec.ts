@@ -14,6 +14,9 @@ import {
 import { MessageService } from 'src/app/services/message.service';
 import { NotificationHttpService } from 'src/app/data-access/notification.service';
 import { NotificationInteractionService } from 'src/app/services/notification-interaction.service';
+import { GetItemByIdService } from 'src/app/data-access/get-item-by-id.service';
+import { LocaleService } from 'src/app/services/localeService';
+import { ItemsUnlockedNotification } from 'src/app/models/notification';
 
 const mockForumNotifications: ForumNewMessageNotification[] = [
   {
@@ -66,11 +69,23 @@ const failedExportNotification: GroupResultsExportFailedNotification = {
   },
 };
 
+const itemsUnlockedNotification: ItemsUnlockedNotification = {
+  sk: 300,
+  notificationType: 'items-unlocked',
+  payload: {
+    participantId: 'p1',
+    unlockSourceItemId: 'chapter-1',
+    unlockedItemIds: [ 'item-a' ],
+    direct: false,
+  },
+};
+
 describe('NotificationBellComponent', () => {
   let component: NotificationBellComponent;
   let fixture: ComponentFixture<NotificationBellComponent>;
   let store: MockStore<object>;
   let notificationInteraction: jasmine.SpyObj<NotificationInteractionService>;
+  let getItemById: jasmine.SpyObj<GetItemByIdService>;
 
   beforeEach(async () => {
     notificationInteraction = jasmine.createSpyObj<NotificationInteractionService>(
@@ -83,6 +98,11 @@ describe('NotificationBellComponent', () => {
       (n: GroupResultsExportReadyNotification) => n.payload.expiresAt <= Date.now(),
     );
     notificationInteraction.isDownloading.and.returnValue(false);
+    getItemById = jasmine.createSpyObj<GetItemByIdService>('GetItemByIdService', [ 'get' ]);
+    getItemById.get.and.returnValue(of({
+      string: { title: 'Old title', languageTag: 'fr' },
+      type: 'Chapter',
+    } as never) as never);
 
     await TestBed.configureTestingModule({
       imports: [ NotificationBellComponent ],
@@ -95,6 +115,8 @@ describe('NotificationBellComponent', () => {
         { provide: MessageService, useValue: { add: jasmine.createSpy('add') } },
         { provide: NotificationHttpService, useValue: { deleteAllNotifications: () => of(undefined) } },
         { provide: NotificationInteractionService, useValue: notificationInteraction },
+        { provide: GetItemByIdService, useValue: getItemById },
+        { provide: LocaleService, useValue: { currentLang: { tag: 'fr' } } },
       ]
     }).compileComponents();
 
@@ -234,5 +256,24 @@ describe('NotificationBellComponent', () => {
     store.refreshState();
     fixture.detectChanges();
     expect(component.notificationsState().isFetching).toBeFalse();
+  });
+
+  it('refetches unlocked-item titles when the panel is rendered again', () => {
+    store.overrideSelector(fromNotification.selectNotificationsState, readyState([ itemsUnlockedNotification ]));
+    store.refreshState();
+    fixture.detectChanges();
+
+    expect(component.unlockedSummary(itemsUnlockedNotification)).toContain('Old title');
+
+    getItemById.get.and.returnValue(of({
+      string: { title: 'New title', languageTag: 'fr' },
+      type: 'Chapter',
+    } as never) as never);
+
+    const trigger = fixture.debugElement.query(By.css('.bell-button'));
+    trigger.triggerEventHandler('menuOpened');
+    fixture.detectChanges();
+
+    expect(component.unlockedSummary(itemsUnlockedNotification)).toContain('New title');
   });
 });

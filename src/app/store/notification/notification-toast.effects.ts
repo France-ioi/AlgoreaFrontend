@@ -1,12 +1,9 @@
 import { inject } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { Store } from '@ngrx/store';
-import { map, mergeMap, of, take, tap, withLatestFrom } from 'rxjs';
+import { map, mergeMap, of, take, tap } from 'rxjs';
 import { isDisplayableNotification, isItemsUnlockedNotification } from 'src/app/models/notification';
-import { isUnlockSourceOnCurrentItemPath } from 'src/app/models/notification-display';
 import { MessageService } from 'src/app/services/message.service';
 import { NotificationInteractionService } from 'src/app/services/notification-interaction.service';
-import { fromCurrentContent } from 'src/app/store/navigation/current-content/current-content.store';
 import { GetItemByIdService } from 'src/app/data-access/get-item-by-id.service';
 import { LocaleService } from 'src/app/services/localeService';
 import { notificationWebsocketActions } from './notification.actions';
@@ -17,24 +14,20 @@ import { fetchUnlockedItems$ } from 'src/app/items/services/fetch-unlocked-items
  * Shows a toast for every displayable notification by default.
  * Click runs the shared activate path (forum → open thread; export → download/clear).
  * Dismiss (X) only hides the toast; the notification stays in the bell.
- * In-path items-unlocked notifications open the unlock dialog instead of a toast.
+ * In-path items-unlocked notifications are marked read when the websocket effect opens
+ * the unlock dialog; a later route change must not toast that same unlock.
  */
 export const showNotificationToastEffect = createEffect(
   (
     actions$ = inject(Actions),
     messageService = inject(MessageService),
     notificationInteraction = inject(NotificationInteractionService),
-    store$ = inject(Store),
     getItemById = inject(GetItemByIdService),
     locale = inject(LocaleService),
   ) => actions$.pipe(
     ofType(notificationWebsocketActions.notificationReceived),
-    withLatestFrom(store$.select(fromCurrentContent.selectContentRoute)),
-    mergeMap(([{ notification }, route ]) => {
-      if (
-        isItemsUnlockedNotification(notification) &&
-        isUnlockSourceOnCurrentItemPath(notification.payload.unlockSourceItemId, route)
-      ) {
+    mergeMap(({ notification }) => {
+      if (isItemsUnlockedNotification(notification) && notification.readTime !== undefined) {
         return of(undefined);
       }
 

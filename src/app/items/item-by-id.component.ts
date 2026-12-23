@@ -1,6 +1,6 @@
 import { Component, computed, inject, OnDestroy, viewChild } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { combineLatest, of, Observable } from 'rxjs';
+import { combineLatest, of, Observable, timer } from 'rxjs';
 import {
   delay,
   distinctUntilChanged,
@@ -206,6 +206,12 @@ export class ItemByIdComponent implements OnDestroy, BeforeUnloadComponent, Pend
   onScoreChange(event: ScoreChange): void {
     // The grade is saved server-side even if the user already left the task, so the menu must refresh anyway.
     this.currentContentService.forceNavMenuReload();
+    // Ancestor scores lag until background propagation finishes. Unlock notifications reload again
+    // when they arrive; this delayed pass covers solves that grant no unlock.
+    timer(3000).subscribe(() => {
+      this.currentContentService.forceNavMenuReload();
+      this.store.dispatch(fromItemContent.itemByIdPageActions.refresh());
+    });
     // A late score from a task being torn down after navigation must not patch the newly displayed content.
     if (!isScoreForRoute(event, this.route())) return;
     this.store.dispatch(fromItemContent.itemByIdPageActions.patchScore({ score: event.score, attemptId: event.attemptId }));

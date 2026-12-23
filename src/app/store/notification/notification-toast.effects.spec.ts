@@ -67,14 +67,6 @@ const itemsUnlockedNotification: ItemsUnlockedNotification = {
   },
 };
 
-const offPathStore = {
-  select: () => of({ contentType: 'activity', id: 'other-task', path: [ 'root' ], attemptId: '0' }),
-};
-
-const onPathStore = {
-  select: () => of({ contentType: 'activity', id: 'task-1', path: [ 'root', 'chapter-1' ], attemptId: '0' }),
-};
-
 const unusedGetItemById = jasmine.createSpyObj<GetItemByIdService>('GetItemByIdService', [ 'get' ]);
 const locale = { currentLang: { tag: 'fr' } } as LocaleService;
 
@@ -94,7 +86,7 @@ describe('showNotificationToastEffect', () => {
       });
 
       showNotificationToastEffect(
-        actions$, messageService, notificationInteraction, offPathStore as never, unusedGetItemById, locale,
+        actions$, messageService, notificationInteraction, unusedGetItemById, locale,
       ).subscribe();
       flush();
 
@@ -105,7 +97,7 @@ describe('showNotificationToastEffect', () => {
     });
   });
 
-  it('toasts items-unlocked notifications whose unlock source is not on the current item path', () => {
+  it('toasts unread items-unlocked notifications with fetched titles', () => {
     testScheduler.run(({ hot, flush }) => {
       const messageService = jasmine.createSpyObj<MessageService>('MessageService', [ 'add' ]);
       const notificationInteraction = jasmine.createSpyObj<NotificationInteractionService>(
@@ -128,7 +120,6 @@ describe('showNotificationToastEffect', () => {
         actions$,
         messageService,
         notificationInteraction,
-        offPathStore as never,
         getItemById,
         locale,
       ).subscribe();
@@ -140,7 +131,7 @@ describe('showNotificationToastEffect', () => {
     });
   });
 
-  it('does not toast items-unlocked notifications whose unlock source is on the current item path', () => {
+  it('does not toast an items-unlocked notification already announced by the unlock dialog', () => {
     testScheduler.run(({ hot, flush }) => {
       const messageService = jasmine.createSpyObj<MessageService>('MessageService', [ 'add' ]);
       const notificationInteraction = jasmine.createSpyObj<NotificationInteractionService>(
@@ -148,14 +139,42 @@ describe('showNotificationToastEffect', () => {
         [ 'activate$' ],
       );
       const actions$ = hot('-a-|', {
-        a: notificationWebsocketActions.notificationReceived({ notification: itemsUnlockedNotification }),
+        a: notificationWebsocketActions.notificationReceived({
+          notification: { ...itemsUnlockedNotification, readTime: 1 },
+        }),
       });
       showNotificationToastEffect(
-        actions$, messageService, notificationInteraction, onPathStore as never, unusedGetItemById, locale,
+        actions$, messageService, notificationInteraction, unusedGetItemById, locale,
       ).subscribe();
       flush();
 
       expect(messageService.add).not.toHaveBeenCalled();
+    });
+  });
+
+  it('toasts an unread items-unlocked notification even if the current route is now on the unlock path', () => {
+    testScheduler.run(({ hot, flush }) => {
+      const messageService = jasmine.createSpyObj<MessageService>('MessageService', [ 'add' ]);
+      const notificationInteraction = jasmine.createSpyObj<NotificationInteractionService>(
+        'NotificationInteractionService',
+        [ 'activate$' ],
+      );
+      notificationInteraction.activate$.and.returnValue(of(undefined));
+      const actions$ = hot('-a-|', {
+        a: notificationWebsocketActions.notificationReceived({ notification: itemsUnlockedNotification }),
+      });
+      const getItemById = jasmine.createSpyObj<GetItemByIdService>('GetItemByIdService', [ 'get' ]);
+      getItemById.get.and.returnValue(of({
+        string: { title: 'Chapitre suivant', languageTag: 'fr' },
+        type: 'Chapter',
+      } as never) as never);
+
+      showNotificationToastEffect(
+        actions$, messageService, notificationInteraction, getItemById, locale,
+      ).subscribe();
+      flush();
+
+      expect(messageService.add).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -173,7 +192,7 @@ describe('showNotificationToastEffect', () => {
       });
 
       showNotificationToastEffect(
-        actions$, messageService, notificationInteraction, offPathStore as never, unusedGetItemById, locale,
+        actions$, messageService, notificationInteraction, unusedGetItemById, locale,
       ).subscribe();
       flush();
 
@@ -196,7 +215,7 @@ describe('showNotificationToastEffect', () => {
       });
 
       showNotificationToastEffect(
-        actions$, messageService, notificationInteraction, offPathStore as never, unusedGetItemById, locale,
+        actions$, messageService, notificationInteraction, unusedGetItemById, locale,
       ).subscribe();
       flush();
 

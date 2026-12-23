@@ -1,6 +1,12 @@
 @let state = notificationsState();
 
-<button class="bell-button" [cdkMenuTriggerFor]="notificationMenu" i18n-aria-label aria-label="Notifications">
+<button
+  class="bell-button"
+  [cdkMenuTriggerFor]="notificationMenu"
+  (menuOpened)="refreshUnlockedSummaries()"
+  i18n-aria-label
+  aria-label="Notifications"
+>
   <i class="ph-duotone ph-bell" aria-hidden="true"></i>
   <span class="badge" [class.error]="state.isError">{{ badgeText() }}</span>
 </button>
