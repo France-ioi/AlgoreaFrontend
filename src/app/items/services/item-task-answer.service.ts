@@ -207,6 +207,7 @@ export class ItemTaskAnswerService implements OnDestroy {
         answerToken,
         grade.score,
         grade.scoreToken ?? undefined,
+        true, // displays-unlocks: this page opens the unlock dialog from the response
       )),
       takeUntilDestroyed(this.destroyRef),
       shareReplay(1),

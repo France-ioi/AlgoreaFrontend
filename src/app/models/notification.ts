@@ -39,6 +39,15 @@ const groupResultsExportFailedPayloadSchema = z.object({
 
 export type GroupResultsExportFailedPayload = z.infer<typeof groupResultsExportFailedPayloadSchema>;
 
+const itemsUnlockedPayloadSchema = z.object({
+  participantId: z.string(),
+  unlockSourceItemId: z.string(),
+  unlockedItemIds: z.array(z.string()),
+  direct: z.boolean(),
+});
+
+export type ItemsUnlockedPayload = z.infer<typeof itemsUnlockedPayloadSchema>;
+
 // Base notification schema
 const baseNotificationSchema = z.object({
   sk: z.number(),
@@ -61,10 +70,16 @@ const groupResultsExportFailedNotificationSchema = baseNotificationSchema.extend
   payload: groupResultsExportFailedPayloadSchema,
 });
 
+const itemsUnlockedNotificationSchema = baseNotificationSchema.extend({
+  notificationType: z.literal('items-unlocked'),
+  payload: itemsUnlockedPayloadSchema,
+});
+
 const typedNotificationTypes = [
   'forum.new_message',
   'group_results_export.ready',
   'group_results_export.failed',
+  'items-unlocked',
 ] as const;
 
 const genericNotificationSchema = baseNotificationSchema.extend({
@@ -77,12 +92,14 @@ export const notificationSchema = z.union([
   forumNewMessageNotificationSchema,
   groupResultsExportReadyNotificationSchema,
   groupResultsExportFailedNotificationSchema,
+  itemsUnlockedNotificationSchema,
   genericNotificationSchema,
 ]);
 
 export type ForumNewMessageNotification = z.infer<typeof forumNewMessageNotificationSchema>;
 export type GroupResultsExportReadyNotification = z.infer<typeof groupResultsExportReadyNotificationSchema>;
 export type GroupResultsExportFailedNotification = z.infer<typeof groupResultsExportFailedNotificationSchema>;
+export type ItemsUnlockedNotification = z.infer<typeof itemsUnlockedNotificationSchema>;
 export type GenericNotification = z.infer<typeof genericNotificationSchema>;
 export type Notification = z.infer<typeof notificationSchema>;
 
@@ -98,15 +115,21 @@ export function isGroupResultsExportFailedNotification(n: Notification): n is Gr
   return n.notificationType === 'group_results_export.failed';
 }
 
+export function isItemsUnlockedNotification(n: Notification): n is ItemsUnlockedNotification {
+  return n.notificationType === 'items-unlocked';
+}
+
 export type DisplayableNotification =
   | ForumNewMessageNotification
   | GroupResultsExportReadyNotification
-  | GroupResultsExportFailedNotification;
+  | GroupResultsExportFailedNotification
+  | ItemsUnlockedNotification;
 
 export function isDisplayableNotification(n: Notification): n is DisplayableNotification {
   return isForumNewMessageNotification(n)
     || isGroupResultsExportReadyNotification(n)
-    || isGroupResultsExportFailedNotification(n);
+    || isGroupResultsExportFailedNotification(n)
+    || isItemsUnlockedNotification(n);
 }
 
 // WebSocket notification message schema

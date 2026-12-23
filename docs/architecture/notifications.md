@@ -6,8 +6,11 @@ Reached from [ARCHITECTURE.md](ARCHITECTURE.md) when changing the notification b
 
 - Real-time notifications via WebSocket (SLS API)
 - Notification bell component in top bar with unread count badge
-- Dropdown panel showing forum messages and group-results export ready/failed notifications
-- Toast notifications for displayable types by default (forum, export ready/failed) via a global store effect; display copy lives in `models/notification-display` (`notification-toast.ts` is display-only)
+- Dropdown panel showing forum messages, group-results export ready/failed notifications, and `items-unlocked` unlock notifications
+- Toast notifications for displayable types by default (forum, export ready/failed, out-of-path `items-unlocked`) via a global store effect; display copy lives in `models/notification-display` (`notification-toast.ts` is display-only)
+- `items-unlocked` payloads store item ids only. Titles are fetched in the viewer's language when the toast, panel entry, or unlock dialog is rendered
+- An incoming `items-unlocked` notification whose unlock source is the current item or one of its ancestors opens the existing unlock dialog and is marked as read; otherwise the usual toast is shown and the unread panel entry is kept
+- The item page sends `displays_unlocks: true` on save-grade and still opens the unlock dialog from the response's direct unlocks
 - Shared `NotificationInteractionService` (`clear$(sk)`, `activate$(notification)`) used by toast `onClick` and the bell: ready export → download + delete in parallel (consume-on-click even if download later fails); failed or expired ready → delete only; forum → open thread (thread-cleanup still deletes). If another download is already in flight, a second ready activate is a no-op (no download, no delete). Toast **X** dismisses the toast only
 - Bell rows are never disabled (failed/expired remain clickable); each row has a trash button sibling of the `cdkMenuItem` (delete only, menu stays open). Hover-reveal on fine pointers; always visible on `:focus-within` and `@media (hover: none)`
 - Async ZIP export is only offered when `enableNotifications` is on and `slsApiUrl` is set (retrieval is via toast or bell)

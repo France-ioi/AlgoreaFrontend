@@ -36,12 +36,14 @@ export class GradeService {
     answerToken?: AnswerToken,
     score?: TaskScore,
     scoreToken?: TaskScoreToken,
+    displaysUnlocks = false,
   ): Observable<SaveGradeResult> {
     return this.http.post<ActionResponse<unknown>>(`${this.config.apiUrl}/items/save-grade`, {
       task_token: taskToken,
       answer_token: answerToken,
       score,
       score_token: scoreToken,
+      displays_unlocks: displaysUnlocks,
     }).pipe(
       map(successData),
       decodeSnakeCase(saveGradeResultSchema),

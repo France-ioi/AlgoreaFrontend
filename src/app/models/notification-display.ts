@@ -1,3 +1,17 @@
+import { ContentRoute } from 'src/app/models/routing/content-route';
+import { isItemRoute } from 'src/app/models/routing/item-route';
+
+/**
+ * True when the unlock source is the current item or one of its ancestors.
+ */
+export function isUnlockSourceOnCurrentItemPath(
+  unlockSourceItemId: string,
+  route: ContentRoute | string | null | undefined,
+): boolean {
+  if (route === null || route === undefined || typeof route === 'string' || !isItemRoute(route)) return false;
+  return route.id === unlockSourceItemId || route.path.includes(unlockSourceItemId);
+}
+
 /**
  * Invalid expiresAt (non-finite) is treated as expired so a bad payload cannot look downloadable.
  */
@@ -33,4 +47,11 @@ export function mapExportFailureReason(error: string): string {
 export function exportFailedSummary(groupName: string, error: string): string {
   const reason = mapExportFailureReason(error);
   return $localize`Export of ${groupName}:groupName: failed (${reason}:reason:)`;
+}
+
+export function itemsUnlockedSummary(titles: string[]): string {
+  const joined = titles.filter(title => title.length > 0).join(', ');
+  return joined.length > 0
+    ? $localize`You unlocked ${joined}:itemTitles:`
+    : $localize`You unlocked new content`;
 }

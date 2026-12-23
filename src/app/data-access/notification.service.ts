@@ -49,6 +49,22 @@ export class NotificationHttpService {
     );
   }
 
+  markAsRead(sk: number): Observable<void> {
+    if (!this.config.slsApiUrl) {
+      throw new Error('slsApiUrl is not configured');
+    }
+    return this.identityTokenService.identityToken$.pipe(
+      take(1),
+      switchMap(token => this.http.put<{ status: string }>(
+        `${this.config.slsApiUrl}/notifications/${sk}/mark-as-read`,
+        {},
+        // eslint-disable-next-line @typescript-eslint/naming-convention
+        { headers: { Authorization: `Bearer ${token}` } }
+      )),
+      map(() => undefined),
+    );
+  }
+
   deleteNotification(sk: number): Observable<void> {
     if (!this.config.slsApiUrl) {
       throw new Error('slsApiUrl is not configured');

@@ -27,6 +27,18 @@ export const reducer = createReducer(
   ),
 
   on(
+    notificationApiActions.notificationMarkedAsRead,
+    (state, { sk, readTime }): State => {
+      const current = state.notificationsState;
+      if (!current.isReady) return state;
+      return {
+        ...state,
+        notificationsState: readyState(current.data.map(n => (n.sk === sk ? { ...n, readTime } : n))),
+      };
+    }
+  ),
+
+  on(
     notificationApiActions.notificationDeleted,
     (state, { sk }): State => {
       const current = state.notificationsState;

@@ -75,6 +75,11 @@
                         {{ failedSummary(notification.payload.groupName, notification.payload.error) }}
                       </div>
                     </div>
+                  } @else if (isItemsUnlockedNotification(notification)) {
+                    <i class="notification-icon ph-bold ph-lock-simple-open" aria-hidden="true"></i>
+                    <div class="notification-content">
+                      <div class="notification-text">{{ unlockedSummary(notification) }}</div>
+                    </div>
                   }
                 </div>
                 <button

@@ -62,6 +62,46 @@ function setup(options: SetupOptions = {}): { service: ItemTaskAnswerService, re
   return { service: TestBed.inject(ItemTaskAnswerService), refreshToken };
 }
 
+describe('ItemTaskAnswerService – displays-unlocks flag', () => {
+  afterEach(() => {
+    TestBed.inject(ItemTaskAnswerService).ngOnDestroy();
+  });
+
+  it('sends the displays-unlocks flag on save-grade', () => {
+    const save = jasmine.createSpy('save').and.returnValue(of({ validated: false, unlockedItems: [] }));
+    const mockTask = createMockTask();
+
+    TestBed.configureTestingModule({
+      providers: [
+        ItemTaskAnswerService,
+        provideMockStore({
+          selectors: [
+            { selector: fromItemContent.selectActiveContentCurrentResult, value: { validated: false } },
+          ],
+        }),
+        {
+          provide: ItemTaskInitService,
+          useValue: {
+            loadedTask$: of(mockTask),
+            config$: of({ route, url: 'http://example.com/task', attemptId: '0', initialAnswer: null, readOnly: false }),
+            taskToken$: of('task-token'),
+            savesEditorHistory$: of(false),
+            refreshToken: jasmine.createSpy('refreshToken'),
+          },
+        },
+        { provide: CurrentAnswerService, useValue: { update: (): ReturnType<CurrentAnswerService['update']> => of(undefined) } },
+        { provide: AnswerTokenService, useValue: { generate: (): ReturnType<AnswerTokenService['generate']> => of('answer-token') } },
+        { provide: GradeService, useValue: { save } },
+      ],
+    });
+
+    TestBed.inject(ItemTaskAnswerService).submitAnswer().subscribe();
+
+    expect(save).toHaveBeenCalled();
+    expect(save.calls.mostRecent().args).toContain(true);
+  });
+});
+
 describe('ItemTaskAnswerService – refresh token on validation', () => {
   afterEach(() => {
     TestBed.inject(ItemTaskAnswerService).ngOnDestroy();
