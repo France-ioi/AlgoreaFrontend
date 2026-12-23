@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnDestroy, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnDestroy, viewChild } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { combineLatest, of, Observable, timer } from 'rxjs';
 import {
@@ -107,6 +107,7 @@ export class ItemByIdComponent implements OnDestroy, BeforeUnloadComponent, Pend
   private tabService = inject(TabService);
   private pendingChangesService = inject(PendingChangesService);
   private historyTaskLoad = inject(HistoryTaskLoadRequest);
+  private destroyRef = inject(DestroyRef);
 
   /** Keep the task iframe mounted (hidden) while History is loading the URL attempt. */
   readonly mountTaskForHistory = computed(() => this.historyTaskLoad.pendingAttemptId() !== null);
@@ -208,7 +209,7 @@ export class ItemByIdComponent implements OnDestroy, BeforeUnloadComponent, Pend
     this.currentContentService.forceNavMenuReload();
     // Ancestor scores lag until background propagation finishes. Unlock notifications reload again
     // when they arrive; this delayed pass covers solves that grant no unlock.
-    timer(3000).subscribe(() => {
+    timer(3000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.currentContentService.forceNavMenuReload();
       this.store.dispatch(fromItemContent.itemByIdPageActions.refresh());
     });
