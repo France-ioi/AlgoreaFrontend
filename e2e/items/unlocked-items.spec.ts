@@ -36,6 +36,19 @@ test('check unlocked items and stay on current task', async ({ page }) => {
   await expect.soft(itemTitleLocator).toBeVisible();
 });
 
+test('unlocks dependent chapter after a fresh temp user grades the task', async ({ page }) => {
+  // No forced token: Playwright's new context lets the app create a temp user who has not unlocked yet.
+  await page.goto('a/5515805070397494516;p=4702,7528142386663912287,944619266928306927,4120671243898027313/task/task');
+  await expect.soft(page.getByTestId('item-title').getByText('Test static task (with open urls)')).toBeVisible();
+  const taskFrame = page.frameLocator('iFrame');
+  const gradeInput = taskFrame.locator('input[name="grade"]');
+  await expect(gradeInput).toBeVisible();
+  await gradeInput.fill('100');
+  await taskFrame.getByRole('link', { name: 'platform.validate(\'done\')' }).click();
+  await expect.soft(page.getByText('Unlocked content')).toBeVisible();
+  await expect.soft(page.locator('alg-unlocked-items-modal').getByText('Chapter with a prerequisite')).toBeVisible();
+});
+
 test('check chapter is locked message for temp user', async ({ page, itemContentPage }) => {
   await page.goto('a/457754150968902848;p=4702,7528142386663912287,944619266928306927;pa=0');
   const itemTitleLocator = page.getByTestId('item-title').getByText('Chapter unlocked by other tasks');
