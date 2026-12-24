@@ -80,7 +80,7 @@ const failedNotification: GroupResultsExportFailedNotification = {
 
 const itemsUnlockedNotification: ItemsUnlockedNotification = {
   sk: 6,
-  notificationType: 'items-unlocked',
+  notificationType: 'items.unlocked',
   payload: {
     participantId: 'p1',
     unlockSourceItemId: 'chapter-1',
@@ -268,7 +268,7 @@ describe('NotificationInteractionService', () => {
     expect(notificationHttp.deleteNotification).toHaveBeenCalledWith(2);
   });
 
-  it('activate$ on items-unlocked opens the dialog with the fetched type and marks read', () => {
+  it('activate$ on items.unlocked opens the dialog with the fetched type and marks read', () => {
     getItemById.get.and.returnValue(of({
       type: 'Chapter',
       string: { title: 'Chapitre 1', languageTag: 'fr' },
@@ -288,7 +288,7 @@ describe('NotificationInteractionService', () => {
     );
   });
 
-  it('activate$ on items-unlocked does not mark the notification read locally when markAsRead fails', () => {
+  it('activate$ on items.unlocked does not mark the notification read locally when markAsRead fails', () => {
     getItemById.get.and.returnValue(of({
       type: 'Chapter',
       string: { title: 'Chapitre 1', languageTag: 'fr' },
@@ -303,7 +303,7 @@ describe('NotificationInteractionService', () => {
     );
   });
 
-  it('activate$ on items-unlocked does not type a failed item fetch as Task', () => {
+  it('activate$ on items.unlocked does not type a failed item fetch as Task', () => {
     getItemById.get.and.returnValue(throwError(() => new Error('item fetch failed')));
 
     service.activate$(itemsUnlockedNotification).subscribe();

@@ -71,7 +71,7 @@ const failedExportNotification: GroupResultsExportFailedNotification = {
 
 const itemsUnlockedNotification: ItemsUnlockedNotification = {
   sk: 300,
-  notificationType: 'items-unlocked',
+  notificationType: 'items.unlocked',
   payload: {
     participantId: 'p1',
     unlockSourceItemId: 'chapter-1',

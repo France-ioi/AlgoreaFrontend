@@ -70,10 +70,10 @@ describe('toastMessageForNotification', () => {
     expect(toast?.detail).toContain('Class A');
   });
 
-  it('maps items-unlocked notifications to a success toast with fetched titles', () => {
+  it('maps items.unlocked notifications to a success toast with fetched titles', () => {
     const notification: ItemsUnlockedNotification = {
       sk: 4,
-      notificationType: 'items-unlocked',
+      notificationType: 'items.unlocked',
       payload: {
         participantId: 'p1',
         unlockSourceItemId: 'chapter-1',

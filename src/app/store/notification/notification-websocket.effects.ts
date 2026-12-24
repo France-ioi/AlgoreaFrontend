@@ -31,7 +31,7 @@ import { fetchUnlockedItems$ } from 'src/app/items/services/fetch-unlocked-items
  * Note: The backend should not send notifications for threads the user is viewing, but we
  * handle this case defensively.
  *
- * An items-unlocked notification whose unlock source is on the current item path opens the
+ * An items.unlocked notification whose unlock source is on the current item path opens the
  * unlock dialog and is marked as read; the panel entry is kept.
  */
 export const notificationWebsocketEffect = createEffect(

@@ -58,7 +58,7 @@ const failedNotification: GroupResultsExportFailedNotification = {
 
 const itemsUnlockedNotification: ItemsUnlockedNotification = {
   sk: 4,
-  notificationType: 'items-unlocked',
+  notificationType: 'items.unlocked',
   payload: {
     participantId: 'p1',
     unlockSourceItemId: 'chapter-1',
@@ -97,7 +97,7 @@ describe('showNotificationToastEffect', () => {
     });
   });
 
-  it('toasts unread items-unlocked notifications with fetched titles', () => {
+  it('toasts unread items.unlocked notifications with fetched titles', () => {
     testScheduler.run(({ hot, flush }) => {
       const messageService = jasmine.createSpyObj<MessageService>('MessageService', [ 'add' ]);
       const notificationInteraction = jasmine.createSpyObj<NotificationInteractionService>(
@@ -131,7 +131,7 @@ describe('showNotificationToastEffect', () => {
     });
   });
 
-  it('does not toast an items-unlocked notification already announced by the unlock dialog', () => {
+  it('does not toast an items.unlocked notification already announced by the unlock dialog', () => {
     testScheduler.run(({ hot, flush }) => {
       const messageService = jasmine.createSpyObj<MessageService>('MessageService', [ 'add' ]);
       const notificationInteraction = jasmine.createSpyObj<NotificationInteractionService>(
@@ -152,7 +152,7 @@ describe('showNotificationToastEffect', () => {
     });
   });
 
-  it('toasts an unread items-unlocked notification even if the current route is now on the unlock path', () => {
+  it('toasts an unread items.unlocked notification even if the current route is now on the unlock path', () => {
     testScheduler.run(({ hot, flush }) => {
       const messageService = jasmine.createSpyObj<MessageService>('MessageService', [ 'add' ]);
       const notificationInteraction = jasmine.createSpyObj<NotificationInteractionService>(

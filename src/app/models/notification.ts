@@ -71,7 +71,7 @@ const groupResultsExportFailedNotificationSchema = baseNotificationSchema.extend
 });
 
 const itemsUnlockedNotificationSchema = baseNotificationSchema.extend({
-  notificationType: z.literal('items-unlocked'),
+  notificationType: z.literal('items.unlocked'),
   payload: itemsUnlockedPayloadSchema,
 });
 
@@ -79,7 +79,7 @@ const typedNotificationTypes = [
   'forum.new_message',
   'group_results_export.ready',
   'group_results_export.failed',
-  'items-unlocked',
+  'items.unlocked',
 ] as const;
 
 const genericNotificationSchema = baseNotificationSchema.extend({
@@ -116,7 +116,7 @@ export function isGroupResultsExportFailedNotification(n: Notification): n is Gr
 }
 
 export function isItemsUnlockedNotification(n: Notification): n is ItemsUnlockedNotification {
-  return n.notificationType === 'items-unlocked';
+  return n.notificationType === 'items.unlocked';
 }
 
 export type DisplayableNotification =

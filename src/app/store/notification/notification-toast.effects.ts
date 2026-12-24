@@ -14,7 +14,7 @@ import { fetchUnlockedItems$ } from 'src/app/items/services/fetch-unlocked-items
  * Shows a toast for every displayable notification by default.
  * Click runs the shared activate path (forum → open thread; export → download/clear).
  * Dismiss (X) only hides the toast; the notification stays in the bell.
- * In-path items-unlocked notifications are marked read when the websocket effect opens
+ * In-path items.unlocked notifications are marked read when the websocket effect opens
  * the unlock dialog; a later route change must not toast that same unlock.
  */
 export const showNotificationToastEffect = createEffect(

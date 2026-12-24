@@ -31,7 +31,7 @@ const disabledConfig = { featureFlags: { enableNotifications: false } } as AppCo
 
 const itemsUnlockedNotification: ItemsUnlockedNotification = {
   sk: 321,
-  notificationType: 'items-unlocked',
+  notificationType: 'items.unlocked',
   payload: {
     participantId: 'p1',
     unlockSourceItemId: 'chapter-1',
@@ -239,7 +239,7 @@ describe('notificationWebsocketEffect', () => {
     });
   });
 
-  it('keeps an in-path items-unlocked notification unread when markAsRead fails', done => {
+  it('keeps an in-path items.unlocked notification unread when markAsRead fails', done => {
     testScheduler.run(({ hot, cold }) => {
       notificationServiceSpy.markAsRead.and.returnValue(throwError(() => new Error('mark-as-read failed')));
       const wsMessage = { action: 'notification.new', notification: itemsUnlockedNotification };
@@ -327,7 +327,7 @@ describe('notificationWebsocketEffect', () => {
     });
   });
 
-  it('keeps an out-of-path items-unlocked notification unread and does not open the dialog', done => {
+  it('keeps an out-of-path items.unlocked notification unread and does not open the dialog', done => {
     testScheduler.run(({ hot, cold }) => {
       const wsMessage = { action: 'notification.new', notification: itemsUnlockedNotification };
       const actions$ = hot('-a|', {

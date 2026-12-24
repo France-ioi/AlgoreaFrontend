@@ -12,7 +12,7 @@ const testScheduler = new TestScheduler((actual, expected) => {
 
 const itemsUnlockedNotification: ItemsUnlockedNotification = {
   sk: 4,
-  notificationType: 'items-unlocked',
+  notificationType: 'items.unlocked',
   payload: {
     participantId: 'p1',
     unlockSourceItemId: 'chapter-1',
@@ -35,7 +35,7 @@ const forumNotification: ForumNewMessageNotification = {
 };
 
 describe('refreshProgressOnItemsUnlockedEffect', () => {
-  it('reloads nav and current item progress when an items-unlocked notification arrives', () => {
+  it('reloads nav and current item progress when an items.unlocked notification arrives', () => {
     testScheduler.run(({ hot, flush }) => {
       const currentContent = jasmine.createSpyObj<CurrentContentService>('CurrentContentService', [ 'forceNavMenuReload' ]);
       const store = jasmine.createSpyObj<Store>('Store', [ 'dispatch' ]);

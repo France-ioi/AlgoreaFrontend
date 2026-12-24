@@ -9,7 +9,7 @@ import { notificationWebsocketActions } from './notification.actions';
 
 /**
  * Ancestor scores and newly unlocked children lag behind save-grade until background
- * propagation finishes. An items-unlocked notification is the signal that those writes
+ * propagation finishes. An items.unlocked notification is the signal that those writes
  * have landed, so the nav and current item progress can catch up without a later navigation.
  */
 export const refreshProgressOnItemsUnlockedEffect = createEffect(

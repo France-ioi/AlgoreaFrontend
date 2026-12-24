@@ -40,7 +40,7 @@ function toastMessageForDisplayableNotification(notification: DisplayableNotific
         summary: $localize`Export failed`,
         detail: exportFailedSummary(notification.payload.groupName, notification.payload.error),
       };
-    case 'items-unlocked':
+    case 'items.unlocked':
       return {
         severity: 'success',
         summary: $localize`Unlocked content`,
