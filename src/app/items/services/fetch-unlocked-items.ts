@@ -22,12 +22,12 @@ export function fetchUnlockedItems$(
 }
 
 function unlockedItemFallback(itemId: string, languageTag: string | undefined): UnlockedItems[number] {
-  // GET /items/:id can fail after an unlock (access lag, deleted item). The dialog still needs a
-  // routable row: `type: 'Task'` is the modal's link/icon fallback, and a null title renders as "No title".
+  // GET /items/:id failed, so type is unknown. Do not assume Task: Chapter and Task share
+  // `/a/:id`, but a Skill would get the wrong activity link, and the modal icon would lie.
+  // A null title renders as "No title"; the dialog omits the link until type is known.
   return {
     itemId,
     languageTag: languageTag ?? '',
     title: null,
-    type: 'Task',
   };
 }

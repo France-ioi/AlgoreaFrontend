@@ -104,9 +104,10 @@ export class NotificationInteractionService {
   private markAsRead$(sk: number): Observable<void> {
     const readTime = Date.now();
     return this.notificationService.markAsRead(sk).pipe(
-      map(() => undefined),
-      catchError(() => of(undefined)),
       tap(() => this.store.dispatch(notificationApiActions.notificationMarkedAsRead({ sk, readTime }))),
+      map(() => undefined),
+      // Leave the notification unread locally when the server did not accept the read mark.
+      catchError(() => of(undefined)),
     );
   }
 

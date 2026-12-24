@@ -209,6 +209,10 @@ export class ItemByIdComponent implements OnDestroy, BeforeUnloadComponent, Pend
     this.currentContentService.forceNavMenuReload();
     // Ancestor scores lag until background propagation finishes. Unlock notifications reload again
     // when they arrive; this delayed pass covers solves that grant no unlock.
+    // 3s is the wait: save-grade queues ancestor result/permission propagation, which usually
+    // lands within a few seconds, while a shorter reload often still reads the stale scores.
+    // Three seconds is long enough for that typical catch-up and short enough that a learner
+    // who stays on the item sees updated nav/progress without navigating away.
     timer(3000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.currentContentService.forceNavMenuReload();
       this.store.dispatch(fromItemContent.itemByIdPageActions.refresh());

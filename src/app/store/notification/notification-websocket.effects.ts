@@ -2,7 +2,6 @@ import { inject } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { catchError, EMPTY, filter, map, mergeMap, Observable, of, withLatestFrom } from 'rxjs';
-import { UnlockedItems } from 'src/app/items/data-access/grade.service';
 import { websocketClientActions } from 'src/app/store/websocket';
 import {
   isForumNewMessageNotification,
@@ -106,19 +105,14 @@ function announceInPathUnlock$(
   languageTag: string | undefined,
 ): Observable<ReturnType<typeof notificationWebsocketActions.notificationReceived>> {
   const readNotification: ItemsUnlockedNotification = { ...notification, readTime: Date.now() };
-  const fallbackItems: UnlockedItems = notification.payload.unlockedItemIds.map(itemId => ({
-    itemId,
-    languageTag: languageTag ?? '',
-    title: null,
-    type: 'Task',
-  }));
   return fetchUnlockedItems$(notification.payload.unlockedItemIds, getItemById, languageTag).pipe(
-    catchError(() => of(fallbackItems)),
     mergeMap(items => {
       unlockedItemsDialog.open(items);
       return notificationService.markAsRead(notification.sk).pipe(
-        catchError(() => of(undefined)),
         map(() => notificationWebsocketActions.notificationReceived({ notification: readNotification })),
+        // Keep the stored notification unread when the server did not accept the read mark,
+        // so the bell still shows it and a later click can retry.
+        catchError(() => of(notificationWebsocketActions.notificationReceived({ notification }))),
       );
     }),
   );

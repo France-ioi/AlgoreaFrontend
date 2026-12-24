@@ -97,8 +97,13 @@ describe('ItemTaskAnswerService – displays-unlocks flag', () => {
 
     TestBed.inject(ItemTaskAnswerService).submitAnswer().subscribe();
 
-    expect(save).toHaveBeenCalled();
-    expect(save.calls.mostRecent().args).toContain(true);
+    expect(save).toHaveBeenCalledWith(
+      'task-token',
+      'answer-token',
+      100,
+      undefined,
+      true, // displays-unlocks
+    );
   });
 });
 

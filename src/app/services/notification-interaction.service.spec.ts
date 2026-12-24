@@ -10,11 +10,14 @@ import {
   ForumNewMessageNotification,
   GroupResultsExportFailedNotification,
   GroupResultsExportReadyNotification,
+  ItemsUnlockedNotification,
 } from 'src/app/models/notification';
 import { itemRoute } from 'src/app/models/routing/item-route';
 import { notificationApiActions } from 'src/app/store/notification';
 import { MessageService } from './message.service';
 import { NotificationInteractionService } from './notification-interaction.service';
+import { UnlockedItemsDialogService } from 'src/app/items/services/unlocked-items-dialog.service';
+import { LocaleService } from 'src/app/services/localeService';
 
 const forumNotification: ForumNewMessageNotification = {
   sk: 1,
@@ -75,6 +78,17 @@ const failedNotification: GroupResultsExportFailedNotification = {
   },
 };
 
+const itemsUnlockedNotification: ItemsUnlockedNotification = {
+  sk: 6,
+  notificationType: 'items-unlocked',
+  payload: {
+    participantId: 'p1',
+    unlockSourceItemId: 'chapter-1',
+    unlockedItemIds: [ 'item-a' ],
+    direct: false,
+  },
+};
+
 describe('NotificationInteractionService', () => {
   let service: NotificationInteractionService;
   let store: MockStore;
@@ -82,14 +96,17 @@ describe('NotificationInteractionService', () => {
   let groupResultsExport: jasmine.SpyObj<GroupResultsExportService>;
   let getItemById: jasmine.SpyObj<GetItemByIdService>;
   let messageService: jasmine.SpyObj<MessageService>;
+  let unlockedItemsDialog: jasmine.SpyObj<UnlockedItemsDialogService>;
 
   beforeEach(() => {
-    notificationHttp = jasmine.createSpyObj('NotificationHttpService', [ 'deleteNotification' ]);
+    notificationHttp = jasmine.createSpyObj('NotificationHttpService', [ 'deleteNotification', 'markAsRead' ]);
     notificationHttp.deleteNotification.and.returnValue(of(undefined));
+    notificationHttp.markAsRead.and.returnValue(of(undefined));
     groupResultsExport = jasmine.createSpyObj('GroupResultsExportService', [ 'getDownloadUrl' ]);
     getItemById = jasmine.createSpyObj('GetItemByIdService', [ 'get' ]);
     getItemById.get.and.returnValue(of({ string: { title: 'Activity' } } as Item));
     messageService = jasmine.createSpyObj('MessageService', [ 'add' ]);
+    unlockedItemsDialog = jasmine.createSpyObj('UnlockedItemsDialogService', [ 'open' ]);
 
     TestBed.configureTestingModule({
       providers: [
@@ -99,6 +116,8 @@ describe('NotificationInteractionService', () => {
         { provide: GroupResultsExportService, useValue: groupResultsExport },
         { provide: GetItemByIdService, useValue: getItemById },
         { provide: MessageService, useValue: messageService },
+        { provide: UnlockedItemsDialogService, useValue: unlockedItemsDialog },
+        { provide: LocaleService, useValue: { currentLang: { tag: 'fr' } } },
       ],
     });
 
@@ -247,5 +266,50 @@ describe('NotificationInteractionService', () => {
       detail: jasmine.stringMatching(/failed to download/i),
     }));
     expect(notificationHttp.deleteNotification).toHaveBeenCalledWith(2);
+  });
+
+  it('activate$ on items-unlocked opens the dialog with the fetched type and marks read', () => {
+    getItemById.get.and.returnValue(of({
+      type: 'Chapter',
+      string: { title: 'Chapitre 1', languageTag: 'fr' },
+    } as Item));
+
+    service.activate$(itemsUnlockedNotification).subscribe();
+
+    expect(unlockedItemsDialog.open).toHaveBeenCalledWith([ {
+      itemId: 'item-a',
+      languageTag: 'fr',
+      title: 'Chapitre 1',
+      type: 'Chapter',
+    } ]);
+    expect(notificationHttp.markAsRead).toHaveBeenCalledWith(6);
+    expect(store.dispatch).toHaveBeenCalledWith(
+      notificationApiActions.notificationMarkedAsRead({ sk: 6, readTime: jasmine.any(Number) as unknown as number }),
+    );
+  });
+
+  it('activate$ on items-unlocked does not mark the notification read locally when markAsRead fails', () => {
+    getItemById.get.and.returnValue(of({
+      type: 'Chapter',
+      string: { title: 'Chapitre 1', languageTag: 'fr' },
+    } as Item));
+    notificationHttp.markAsRead.and.returnValue(throwError(() => new Error('mark-as-read failed')));
+
+    service.activate$(itemsUnlockedNotification).subscribe();
+
+    expect(unlockedItemsDialog.open).toHaveBeenCalled();
+    expect(store.dispatch).not.toHaveBeenCalledWith(
+      jasmine.objectContaining({ type: notificationApiActions.notificationMarkedAsRead.type }),
+    );
+  });
+
+  it('activate$ on items-unlocked does not type a failed item fetch as Task', () => {
+    getItemById.get.and.returnValue(throwError(() => new Error('item fetch failed')));
+
+    service.activate$(itemsUnlockedNotification).subscribe();
+
+    const openedItems = unlockedItemsDialog.open.calls.mostRecent().args[0];
+    expect(openedItems[0]?.itemId).toBe('item-a');
+    expect(openedItems[0]?.type).not.toBe('Task');
   });
 });

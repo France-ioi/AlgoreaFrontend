@@ -223,10 +223,42 @@ describe('notificationWebsocketEffect', () => {
 
       runEffect(actions$, store$).subscribe({
         next: action => {
-          expect(unlockedItemsDialogSpy.open).toHaveBeenCalled();
+          expect(unlockedItemsDialogSpy.open).toHaveBeenCalledWith([ {
+            itemId: 'item-a',
+            languageTag: 'fr',
+            title: 'Chapitre 1',
+            type: 'Chapter',
+          } ]);
           expect(notificationServiceSpy.markAsRead).toHaveBeenCalledWith(321);
           expect(action).toEqual(notificationWebsocketActions.notificationReceived({
             notification: { ...itemsUnlockedNotification, readTime: jasmine.any(Number) as unknown as number },
+          }));
+          done();
+        },
+      });
+    });
+  });
+
+  it('keeps an in-path items-unlocked notification unread when markAsRead fails', done => {
+    testScheduler.run(({ hot, cold }) => {
+      notificationServiceSpy.markAsRead.and.returnValue(throwError(() => new Error('mark-as-read failed')));
+      const wsMessage = { action: 'notification.new', notification: itemsUnlockedNotification };
+      const actions$ = hot('-a|', {
+        a: websocketClientActions.messageReceived({ message: wsMessage }),
+      });
+      const store$ = {
+        select: (selector: unknown) => {
+          if (selector === fromForum.selectThreadStatus) return cold('a|', { a: undefined });
+          return cold('a|', { a: { contentType: 'activity', id: 'task-1', path: [ 'root', 'chapter-1' ], attemptId: '0' } });
+        },
+      } as never;
+
+      runEffect(actions$, store$).subscribe({
+        next: action => {
+          expect(unlockedItemsDialogSpy.open).toHaveBeenCalled();
+          expect(notificationServiceSpy.markAsRead).toHaveBeenCalledWith(321);
+          expect(action).toEqual(notificationWebsocketActions.notificationReceived({
+            notification: itemsUnlockedNotification,
           }));
           done();
         },
@@ -251,6 +283,9 @@ describe('notificationWebsocketEffect', () => {
       runEffect(actions$, store$).subscribe({
         next: action => {
           expect(unlockedItemsDialogSpy.open).toHaveBeenCalled();
+          const openedItems = unlockedItemsDialogSpy.open.calls.mostRecent().args[0];
+          expect(openedItems[0]?.itemId).toBe('item-a');
+          expect(openedItems[0]?.type).not.toBe('Task');
           expect(notificationServiceSpy.markAsRead).toHaveBeenCalledWith(321);
           expect(action).toEqual(notificationWebsocketActions.notificationReceived({
             notification: { ...itemsUnlockedNotification, readTime: jasmine.any(Number) as unknown as number },
