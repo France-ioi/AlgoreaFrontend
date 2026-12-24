@@ -35,7 +35,7 @@ export const showNotificationToastEffect = createEffect(
         ? fetchUnlockedItems$(notification.payload.unlockedItemIds, getItemById, locale.currentLang?.tag).pipe(
           map(items => items.map(item => item.title ?? '').filter(title => title.length > 0)),
         )
-        : of([] as string[]);
+        : of<string[]>([]);
 
       return titles$.pipe(
         tap(titles => {

@@ -75,11 +75,11 @@ export class NotificationBellComponent {
     });
   }
 
-  refreshUnlockedSummaries(): void {
+  refreshNotifications(): void {
     const state = this.notificationsState();
     if (!state.isReady) return;
     for (const notification of state.data) {
-      if (isItemsUnlockedNotification(notification)) this.loadUnlockedSummary(notification);
+      this.refreshNotification(notification);
     }
   }
 
@@ -114,6 +114,10 @@ export class NotificationBellComponent {
 
   unlockedSummary(notification: ItemsUnlockedNotification): string {
     return this.unlockedSummaries()[notification.sk] ?? itemsUnlockedSummary([]);
+  }
+
+  private refreshNotification(notification: DisplayableNotification): void {
+    if (isItemsUnlockedNotification(notification)) this.loadUnlockedSummary(notification);
   }
 
   private loadUnlockedSummary(notification: ItemsUnlockedNotification): void {
