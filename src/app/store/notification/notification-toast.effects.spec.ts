@@ -4,9 +4,12 @@ import {
   ForumNewMessageNotification,
   GroupResultsExportFailedNotification,
   GroupResultsExportReadyNotification,
+  ItemsUnlockedNotification,
 } from 'src/app/models/notification';
 import { MessageService } from 'src/app/services/message.service';
 import { NotificationInteractionService } from 'src/app/services/notification-interaction.service';
+import { GetItemByIdService } from 'src/app/data-access/get-item-by-id.service';
+import { LocaleService } from 'src/app/services/localeService';
 import { notificationWebsocketActions } from './notification.actions';
 import { showNotificationToastEffect } from './notification-toast.effects';
 
@@ -53,6 +56,20 @@ const failedNotification: GroupResultsExportFailedNotification = {
   },
 };
 
+const itemsUnlockedNotification: ItemsUnlockedNotification = {
+  sk: 4,
+  notificationType: 'items.unlocked',
+  payload: {
+    participantId: 'p1',
+    unlockSourceItemId: 'chapter-1',
+    unlockedItemIds: [ 'item-a' ],
+    direct: false,
+  },
+};
+
+const unusedGetItemById = jasmine.createSpyObj<GetItemByIdService>('GetItemByIdService', [ 'get' ]);
+const locale = { currentLang: { tag: 'fr' } } as LocaleService;
+
 describe('showNotificationToastEffect', () => {
   it('toasts forum and export notifications with onClick for each', () => {
     testScheduler.run(({ hot, flush }) => {
@@ -68,13 +85,96 @@ describe('showNotificationToastEffect', () => {
         c: notificationWebsocketActions.notificationReceived({ notification: failedNotification }),
       });
 
-      showNotificationToastEffect(actions$, messageService, notificationInteraction).subscribe();
+      showNotificationToastEffect(
+        actions$, messageService, notificationInteraction, unusedGetItemById, locale,
+      ).subscribe();
       flush();
 
       expect(messageService.add).toHaveBeenCalledTimes(3);
       expect(messageService.add.calls.argsFor(0)[0].onClick).toEqual(jasmine.any(Function));
       expect(messageService.add.calls.argsFor(1)[0].onClick).toEqual(jasmine.any(Function));
       expect(messageService.add.calls.argsFor(2)[0].onClick).toEqual(jasmine.any(Function));
+    });
+  });
+
+  it('toasts unread items.unlocked notifications with fetched titles', () => {
+    testScheduler.run(({ hot, flush }) => {
+      const messageService = jasmine.createSpyObj<MessageService>('MessageService', [ 'add' ]);
+      const notificationInteraction = jasmine.createSpyObj<NotificationInteractionService>(
+        'NotificationInteractionService',
+        [ 'activate$' ],
+      );
+      notificationInteraction.activate$.and.returnValue(of(undefined));
+      const actions$ = hot('-a-|', {
+        a: notificationWebsocketActions.notificationReceived({ notification: itemsUnlockedNotification }),
+      });
+
+      const getItemById = jasmine.createSpyObj<GetItemByIdService>('GetItemByIdService', [ 'get' ]);
+      getItemById.get.and.returnValue(of({
+        string: { title: 'Chapitre suivant', languageTag: 'fr' },
+        type: 'Chapter',
+      } as never) as never);
+      const locale = { currentLang: { tag: 'fr' } } as LocaleService;
+
+      showNotificationToastEffect(
+        actions$,
+        messageService,
+        notificationInteraction,
+        getItemById,
+        locale,
+      ).subscribe();
+      flush();
+
+      expect(getItemById.get).toHaveBeenCalledWith('item-a', { languageTag: 'fr' });
+      expect(messageService.add).toHaveBeenCalledTimes(1);
+      expect(messageService.add.calls.mostRecent().args[0].detail).toContain('Chapitre suivant');
+    });
+  });
+
+  it('does not toast an items.unlocked notification already announced by the unlock dialog', () => {
+    testScheduler.run(({ hot, flush }) => {
+      const messageService = jasmine.createSpyObj<MessageService>('MessageService', [ 'add' ]);
+      const notificationInteraction = jasmine.createSpyObj<NotificationInteractionService>(
+        'NotificationInteractionService',
+        [ 'activate$' ],
+      );
+      const actions$ = hot('-a-|', {
+        a: notificationWebsocketActions.notificationReceived({
+          notification: { ...itemsUnlockedNotification, readTime: 1 },
+        }),
+      });
+      showNotificationToastEffect(
+        actions$, messageService, notificationInteraction, unusedGetItemById, locale,
+      ).subscribe();
+      flush();
+
+      expect(messageService.add).not.toHaveBeenCalled();
+    });
+  });
+
+  it('toasts an unread items.unlocked notification even if the current route is now on the unlock path', () => {
+    testScheduler.run(({ hot, flush }) => {
+      const messageService = jasmine.createSpyObj<MessageService>('MessageService', [ 'add' ]);
+      const notificationInteraction = jasmine.createSpyObj<NotificationInteractionService>(
+        'NotificationInteractionService',
+        [ 'activate$' ],
+      );
+      notificationInteraction.activate$.and.returnValue(of(undefined));
+      const actions$ = hot('-a-|', {
+        a: notificationWebsocketActions.notificationReceived({ notification: itemsUnlockedNotification }),
+      });
+      const getItemById = jasmine.createSpyObj<GetItemByIdService>('GetItemByIdService', [ 'get' ]);
+      getItemById.get.and.returnValue(of({
+        string: { title: 'Chapitre suivant', languageTag: 'fr' },
+        type: 'Chapter',
+      } as never) as never);
+
+      showNotificationToastEffect(
+        actions$, messageService, notificationInteraction, getItemById, locale,
+      ).subscribe();
+      flush();
+
+      expect(messageService.add).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -91,7 +191,9 @@ describe('showNotificationToastEffect', () => {
         }),
       });
 
-      showNotificationToastEffect(actions$, messageService, notificationInteraction).subscribe();
+      showNotificationToastEffect(
+        actions$, messageService, notificationInteraction, unusedGetItemById, locale,
+      ).subscribe();
       flush();
 
       expect(messageService.add).not.toHaveBeenCalled();
@@ -112,7 +214,9 @@ describe('showNotificationToastEffect', () => {
         c: notificationWebsocketActions.notificationReceived({ notification: failedNotification }),
       });
 
-      showNotificationToastEffect(actions$, messageService, notificationInteraction).subscribe();
+      showNotificationToastEffect(
+        actions$, messageService, notificationInteraction, unusedGetItemById, locale,
+      ).subscribe();
       flush();
 
       messageService.add.calls.argsFor(0)[0].onClick?.();

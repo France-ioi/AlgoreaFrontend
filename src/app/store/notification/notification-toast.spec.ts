@@ -2,6 +2,7 @@ import {
   ForumNewMessageNotification,
   GroupResultsExportFailedNotification,
   GroupResultsExportReadyNotification,
+  ItemsUnlockedNotification,
   Notification,
 } from 'src/app/models/notification';
 import { toastMessageForNotification } from './notification-toast';
@@ -67,6 +68,24 @@ describe('toastMessageForNotification', () => {
     expect(toast?.severity).toBe('error');
     expect(toast?.summary).toBe('Export failed');
     expect(toast?.detail).toContain('Class A');
+  });
+
+  it('maps items.unlocked notifications to a success toast with fetched titles', () => {
+    const notification: ItemsUnlockedNotification = {
+      sk: 4,
+      notificationType: 'items.unlocked',
+      payload: {
+        participantId: 'p1',
+        unlockSourceItemId: 'chapter-1',
+        unlockedItemIds: [ 'item-a' ],
+        direct: false,
+      },
+    };
+
+    const toast = toastMessageForNotification(notification, [ 'Next chapter' ]);
+    expect(toast?.severity).toBe('success');
+    expect(toast?.summary).toBe('Unlocked content');
+    expect(toast?.detail).toContain('Next chapter');
   });
 
   it('returns undefined for unknown notification types', () => {

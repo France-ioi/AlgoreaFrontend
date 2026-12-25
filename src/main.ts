@@ -30,7 +30,8 @@ import { timeOffsetComputationInterceptor } from './app/interceptors/time_offset
 import { fromTimeOffset } from './app/store/time-offset';
 import { fromNotification } from './app/store/notification';
 import {
-  notificationEffects, notificationWebsocketEffects, notificationThreadCleanupEffects, notificationToastEffects
+  notificationEffects, notificationWebsocketEffects, notificationThreadCleanupEffects, notificationToastEffects,
+  notificationProgressEffects,
 } from './app/store/notification/effects';
 import { fromCommunity } from './app/community/store';
 import { communityEffects, communityWsSubscriptionEffects, communityStatsEffects } from './app/community/store/effects';
@@ -89,6 +90,7 @@ bootstrapApplication(AppComponent, {
       notificationWebsocketEffects,
       notificationThreadCleanupEffects,
       notificationToastEffects,
+      notificationProgressEffects,
       communityEffects,
       communityWsSubscriptionEffects,
       communityStatsEffects,

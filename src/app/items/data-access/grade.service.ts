@@ -11,18 +11,22 @@ import { z } from 'zod';
 import { itemTypeSchema } from '../models/item-type';
 import { decodeSnakeCase } from 'src/app/utils/operators/decode';
 
+const unlockedItemSchema = z.object({
+  itemId: z.string(),
+  languageTag: z.string(),
+  title: z.string().nullable(),
+  type: itemTypeSchema,
+});
+
 const saveGradeResultSchema = z.object({
   validated: z.boolean(),
-  unlockedItems: z.array(z.object({
-    itemId: z.string(),
-    languageTag: z.string(),
-    title: z.string().nullable(),
-    type: itemTypeSchema,
-  })),
+  unlockedItems: z.array(unlockedItemSchema),
 });
 
 type SaveGradeResult = z.infer<typeof saveGradeResultSchema>;
-export type UnlockedItems = SaveGradeResult['unlockedItems'];
+type SaveGradeUnlockedItem = SaveGradeResult['unlockedItems'][number];
+/** Dialog rows from save-grade always include type; notification fetches may omit it when GET /items/:id fails. */
+export type UnlockedItems = Array<Omit<SaveGradeUnlockedItem, 'type'> & { type?: SaveGradeUnlockedItem['type'] }>;
 
 @Injectable({
   providedIn: 'root',
@@ -36,12 +40,14 @@ export class GradeService {
     answerToken?: AnswerToken,
     score?: TaskScore,
     scoreToken?: TaskScoreToken,
+    displaysUnlocks = false,
   ): Observable<SaveGradeResult> {
     return this.http.post<ActionResponse<unknown>>(`${this.config.apiUrl}/items/save-grade`, {
       task_token: taskToken,
       answer_token: answerToken,
       score,
       score_token: scoreToken,
+      displays_unlocks: displaysUnlocks,
     }).pipe(
       map(successData),
       decodeSnakeCase(saveGradeResultSchema),

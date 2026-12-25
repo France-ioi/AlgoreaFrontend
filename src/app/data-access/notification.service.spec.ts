@@ -65,6 +65,36 @@ describe('NotificationHttpService', () => {
     }
   });
 
+  it('markAsRead sends { read: true } and accepts { status: ok }', () => {
+    let completed = false;
+    service.markAsRead(42).subscribe({
+      complete: () => {
+        completed = true;
+      },
+    });
+
+    const req = httpTestingController.expectOne(`${slsApiUrl}/notifications/42/mark-as-read`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ read: true });
+    req.flush({ status: 'ok' });
+
+    expect(completed).toBeTrue();
+  });
+
+  it('markAsRead errors when the response is not { status: ok }', () => {
+    let error: unknown;
+    service.markAsRead(42).subscribe({
+      error: err => {
+        error = err;
+      },
+    });
+
+    const req = httpTestingController.expectOne(`${slsApiUrl}/notifications/42/mark-as-read`);
+    req.flush({ success: true });
+
+    expect(error).toBeDefined();
+  });
+
   it('deleteNotification completes after one delete even when identityToken$ stays open', () => {
     const token$ = new BehaviorSubject('mock-token');
     TestBed.resetTestingModule();

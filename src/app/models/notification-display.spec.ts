@@ -2,6 +2,7 @@ import {
   exportFailedSummary,
   exportReadySummary,
   isExportExpiresAtPast,
+  itemsUnlockedSummary,
   mapExportFailureReason,
 } from './notification-display';
 
@@ -16,6 +17,12 @@ describe('notification-display', () => {
   it('omits dangling em dash when items are empty', () => {
     expect(exportReadySummary('Class A', [])).toBe('Export of Class A is ready');
     expect(exportReadySummary('Class A', [ { title: 'Chapter 1' } ])).toContain('— Chapter 1');
+  });
+
+  it('summarizes unlocked item titles fetched at render time', () => {
+    expect(itemsUnlockedSummary([ 'Chapter 1', 'Next task' ])).toContain('Chapter 1');
+    expect(itemsUnlockedSummary([ 'Chapter 1', 'Next task' ])).toContain('Next task');
+    expect(itemsUnlockedSummary([])).toMatch(/unlocked/i);
   });
 
   it('maps machine failure codes to user-facing reasons', () => {

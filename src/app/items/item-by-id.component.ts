@@ -1,6 +1,6 @@
-import { Component, computed, inject, OnDestroy, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnDestroy, viewChild } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { combineLatest, of, Observable } from 'rxjs';
+import { combineLatest, of, Observable, timer } from 'rxjs';
 import {
   delay,
   distinctUntilChanged,
@@ -107,6 +107,7 @@ export class ItemByIdComponent implements OnDestroy, BeforeUnloadComponent, Pend
   private tabService = inject(TabService);
   private pendingChangesService = inject(PendingChangesService);
   private historyTaskLoad = inject(HistoryTaskLoadRequest);
+  private destroyRef = inject(DestroyRef);
 
   /** Keep the task iframe mounted (hidden) while History is loading the URL attempt. */
   readonly mountTaskForHistory = computed(() => this.historyTaskLoad.pendingAttemptId() !== null);
@@ -204,8 +205,11 @@ export class ItemByIdComponent implements OnDestroy, BeforeUnloadComponent, Pend
   }
 
   onScoreChange(event: ScoreChange): void {
-    // The grade is saved server-side even if the user already left the task, so the menu must refresh anyway.
-    this.currentContentService.forceNavMenuReload();
+    // Ancestor scores lag until background propagation finishes. Reload the nav once after 3s:
+    // save-grade queues that work, which usually lands within a few seconds.
+    timer(3000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.currentContentService.forceNavMenuReload();
+    });
     // A late score from a task being torn down after navigation must not patch the newly displayed content.
     if (!isScoreForRoute(event, this.route())) return;
     this.store.dispatch(fromItemContent.itemByIdPageActions.patchScore({ score: event.score, attemptId: event.attemptId }));

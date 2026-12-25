@@ -1,6 +1,12 @@
 @let state = notificationsState();
 
-<button class="bell-button" [cdkMenuTriggerFor]="notificationMenu" i18n-aria-label aria-label="Notifications">
+<button
+  class="bell-button"
+  [cdkMenuTriggerFor]="notificationMenu"
+  (menuOpened)="refreshNotifications()"
+  i18n-aria-label
+  aria-label="Notifications"
+>
   <i class="ph-duotone ph-bell" aria-hidden="true"></i>
   <span class="badge" [class.error]="state.isError">{{ badgeText() }}</span>
 </button>
@@ -74,6 +80,11 @@
                       <div class="notification-text">
                         {{ failedSummary(notification.payload.groupName, notification.payload.error) }}
                       </div>
+                    </div>
+                  } @else if (isItemsUnlockedNotification(notification)) {
+                    <i class="notification-icon ph-bold ph-lock-simple-open" aria-hidden="true"></i>
+                    <div class="notification-content">
+                      <div class="notification-text">{{ unlockedSummary(notification) }}</div>
                     </div>
                   }
                 </div>

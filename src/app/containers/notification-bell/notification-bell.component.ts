@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, inject } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
@@ -15,11 +15,17 @@ import {
   isForumNewMessageNotification,
   isGroupResultsExportFailedNotification,
   isGroupResultsExportReadyNotification,
+  isItemsUnlockedNotification,
+  ItemsUnlockedNotification,
 } from 'src/app/models/notification';
 import {
   exportFailedSummary,
   exportReadySummary,
+  itemsUnlockedSummary,
 } from 'src/app/models/notification-display';
+import { fetchUnlockedItems$ } from 'src/app/items/services/fetch-unlocked-items';
+import { GetItemByIdService } from 'src/app/data-access/get-item-by-id.service';
+import { LocaleService } from 'src/app/services/localeService';
 import { mapStateData } from 'src/app/utils/state';
 import { MessageService } from 'src/app/services/message.service';
 import { NotificationHttpService } from 'src/app/data-access/notification.service';
@@ -45,13 +51,37 @@ export class NotificationBellComponent {
   private messageService = inject(MessageService);
   private notificationService = inject(NotificationHttpService);
   private notificationInteraction = inject(NotificationInteractionService);
+  private getItemById = inject(GetItemByIdService);
+  private locale = inject(LocaleService);
   private destroyRef = inject(DestroyRef);
+  private unlockedSummaries = signal<Record<number, string>>({});
 
   private rawState = this.store.selectSignal(fromNotification.selectNotificationsState);
 
   readonly isForumNewMessageNotification = isForumNewMessageNotification;
   readonly isGroupResultsExportReadyNotification = isGroupResultsExportReadyNotification;
   readonly isGroupResultsExportFailedNotification = isGroupResultsExportFailedNotification;
+  readonly isItemsUnlockedNotification = isItemsUnlockedNotification;
+
+  constructor() {
+    effect(() => {
+      const state = this.notificationsState();
+      if (!state.isReady) return;
+      for (const notification of state.data) {
+        if (isItemsUnlockedNotification(notification) && this.unlockedSummaries()[notification.sk] === undefined) {
+          this.loadUnlockedSummary(notification);
+        }
+      }
+    });
+  }
+
+  refreshNotifications(): void {
+    const state = this.notificationsState();
+    if (!state.isReady) return;
+    for (const notification of state.data) {
+      this.refreshNotification(notification);
+    }
+  }
 
   notificationsState = computed(() =>
     mapStateData(this.rawState(), data => data.filter(isDisplayableNotification))
@@ -80,6 +110,27 @@ export class NotificationBellComponent {
 
   failedSummary(groupName: string, error: string): string {
     return exportFailedSummary(groupName, error);
+  }
+
+  unlockedSummary(notification: ItemsUnlockedNotification): string {
+    return this.unlockedSummaries()[notification.sk] ?? itemsUnlockedSummary([]);
+  }
+
+  private refreshNotification(notification: DisplayableNotification): void {
+    if (isItemsUnlockedNotification(notification)) this.loadUnlockedSummary(notification);
+  }
+
+  private loadUnlockedSummary(notification: ItemsUnlockedNotification): void {
+    fetchUnlockedItems$(
+      notification.payload.unlockedItemIds,
+      this.getItemById,
+      this.locale.currentLang?.tag,
+    ).pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(items => {
+      const titles = items.map(item => item.title ?? '').filter(title => title.length > 0);
+      this.unlockedSummaries.update(current => ({ ...current, [notification.sk]: itemsUnlockedSummary(titles) }));
+    });
   }
 
   onNotificationClick(notification: DisplayableNotification): void {

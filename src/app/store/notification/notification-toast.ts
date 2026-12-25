@@ -6,6 +6,7 @@ import {
 import {
   exportFailedSummary,
   exportReadySummary,
+  itemsUnlockedSummary,
 } from 'src/app/models/notification-display';
 import { MessageV2 } from 'src/app/services/message.service';
 
@@ -14,12 +15,12 @@ import { MessageV2 } from 'src/app/services/message.service';
  * (they stay in the store but are not surfaced as toasts).
  * Displayable types are mapped exhaustively so a new type is a compile error until handled.
  */
-export function toastMessageForNotification(notification: Notification): MessageV2 | undefined {
+export function toastMessageForNotification(notification: Notification, unlockedTitles: string[] = []): MessageV2 | undefined {
   if (!isDisplayableNotification(notification)) return undefined;
-  return toastMessageForDisplayableNotification(notification);
+  return toastMessageForDisplayableNotification(notification, unlockedTitles);
 }
 
-function toastMessageForDisplayableNotification(notification: DisplayableNotification): MessageV2 {
+function toastMessageForDisplayableNotification(notification: DisplayableNotification, unlockedTitles: string[]): MessageV2 {
   switch (notification.notificationType) {
     case 'forum.new_message':
       return {
@@ -38,6 +39,12 @@ function toastMessageForDisplayableNotification(notification: DisplayableNotific
         severity: 'error',
         summary: $localize`Export failed`,
         detail: exportFailedSummary(notification.payload.groupName, notification.payload.error),
+      };
+    case 'items.unlocked':
+      return {
+        severity: 'success',
+        summary: $localize`Unlocked content`,
+        detail: itemsUnlockedSummary(unlockedTitles),
       };
     default: {
       const exhaustiveCheck: never = notification;

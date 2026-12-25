@@ -1,6 +1,6 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { Store } from '@ngrx/store';
-import { catchError, finalize, forkJoin, map, Observable, of, tap } from 'rxjs';
+import { catchError, finalize, forkJoin, map, mergeMap, Observable, of, tap } from 'rxjs';
 import { GetItemByIdService } from 'src/app/data-access/get-item-by-id.service';
 import { GroupResultsExportService } from 'src/app/data-access/group-results-export.service';
 import { NotificationHttpService } from 'src/app/data-access/notification.service';
@@ -11,12 +11,17 @@ import {
   isForumNewMessageNotification,
   isGroupResultsExportFailedNotification,
   isGroupResultsExportReadyNotification,
+  isItemsUnlockedNotification,
+  ItemsUnlockedNotification,
 } from 'src/app/models/notification';
 import { isExportExpiresAtPast } from 'src/app/models/notification-display';
 import { notificationApiActions } from 'src/app/store/notification';
 import { errorIsHTTPNotFound } from 'src/app/utils/errors';
 import { openHttpsDownloadUrl } from 'src/app/utils/open-https-download-url';
 import { MessageService } from './message.service';
+import { fetchUnlockedItems$ } from 'src/app/items/services/fetch-unlocked-items';
+import { UnlockedItemsDialogService } from 'src/app/items/services/unlocked-items-dialog.service';
+import { LocaleService } from 'src/app/services/localeService';
 
 /**
  * Shared activate/clear behavior for notification toasts and the bell panel.
@@ -32,6 +37,8 @@ export class NotificationInteractionService {
   private getItemByIdService = inject(GetItemByIdService);
   private notificationService = inject(NotificationHttpService);
   private groupResultsExportService = inject(GroupResultsExportService);
+  private unlockedItemsDialog = inject(UnlockedItemsDialogService);
+  private locale = inject(LocaleService);
 
   private expiredExportIds = signal(new Set<string>());
   private downloadingExportId = signal<string | null>(null);
@@ -60,6 +67,9 @@ export class NotificationInteractionService {
     if (isGroupResultsExportFailedNotification(notification)) {
       return this.clear$(notification.sk);
     }
+    if (isItemsUnlockedNotification(notification)) {
+      return this.openUnlockedItems$(notification);
+    }
     if (isGroupResultsExportReadyNotification(notification)) {
       if (this.isExportLinkExpired(notification)) {
         return this.clear$(notification.sk);
@@ -78,6 +88,27 @@ export class NotificationInteractionService {
     }
     const exhaustiveCheck: never = notification;
     return exhaustiveCheck;
+  }
+
+  private openUnlockedItems$(notification: ItemsUnlockedNotification): Observable<void> {
+    return fetchUnlockedItems$(
+      notification.payload.unlockedItemIds,
+      this.getItemByIdService,
+      this.locale.currentLang?.tag,
+    ).pipe(
+      tap(items => this.unlockedItemsDialog.open(items)),
+      mergeMap(() => this.markAsRead$(notification.sk)),
+    );
+  }
+
+  private markAsRead$(sk: number): Observable<void> {
+    const readTime = Date.now();
+    return this.notificationService.markAsRead(sk).pipe(
+      tap(() => this.store.dispatch(notificationApiActions.notificationMarkedAsRead({ sk, readTime }))),
+      map(() => undefined),
+      // Leave the notification unread locally when the server did not accept the read mark.
+      catchError(() => of(undefined)),
+    );
   }
 
   private downloadExport$(notification: GroupResultsExportReadyNotification): Observable<void> {

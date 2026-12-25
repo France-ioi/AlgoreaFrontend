@@ -8,22 +8,26 @@
   <div class="unlocked-items">
     @for (item of items(); track $index) {
       <div class="unlocked-item">
-        <span
-          class="alg-primary-color ph"
-          [class.ph-files]="item.type === 'Task'"
-          [class.ph-folder]="item.type === 'Chapter'"
-          [class.ph-graduation-cap]="item.type === 'Skill'"
-        ></span>
-        <a
-          class="alg-link unlocked-item-title"
-          [routerLink]="{
-            id: item.itemId,
-            type: item.type
-          } | itemRoute | url"
-          (click)="dialogRef.close()"
-        >
-          {{ item.title || 'No title' }}
-        </a>
+        @if (item.type) {
+          <span
+            class="alg-primary-color ph"
+            [class.ph-files]="item.type === 'Task'"
+            [class.ph-folder]="item.type === 'Chapter'"
+            [class.ph-graduation-cap]="item.type === 'Skill'"
+          ></span>
+          <a
+            class="alg-link unlocked-item-title"
+            [routerLink]="{
+              id: item.itemId,
+              type: item.type
+            } | itemRoute | url"
+            (click)="dialogRef.close()"
+          >
+            {{ item.title || 'No title' }}
+          </a>
+        } @else {
+          <span class="unlocked-item-title">{{ item.title || 'No title' }}</span>
+        }
       </div>
     }
   </div>

@@ -14,6 +14,10 @@ const notificationsResponseSchema = z.object({
   notifications: z.array(z.unknown()),
 });
 
+const markAsReadResponseSchema = z.object({
+  status: z.literal('ok'),
+});
+
 @Injectable({
   providedIn: 'root'
 })
@@ -46,6 +50,30 @@ export class NotificationHttpService {
         }
         return [ result.data ];
       })),
+    );
+  }
+
+  markAsRead(sk: number): Observable<void> {
+    if (!this.config.slsApiUrl) {
+      throw new Error('slsApiUrl is not configured');
+    }
+    return this.identityTokenService.identityToken$.pipe(
+      take(1),
+      switchMap(token => this.http.put<unknown>(
+        `${this.config.slsApiUrl}/notifications/${sk}/mark-as-read`,
+        { read: true },
+        // eslint-disable-next-line @typescript-eslint/naming-convention
+        { headers: { Authorization: `Bearer ${token}` } }
+      )),
+      map(response => {
+        try {
+          markAsReadResponseSchema.parse(response);
+        } catch (err) {
+          reportAnError(err);
+          throw err;
+        }
+        return undefined;
+      }),
     );
   }
 
