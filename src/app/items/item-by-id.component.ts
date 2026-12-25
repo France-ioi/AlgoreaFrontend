@@ -205,17 +205,10 @@ export class ItemByIdComponent implements OnDestroy, BeforeUnloadComponent, Pend
   }
 
   onScoreChange(event: ScoreChange): void {
-    // The grade is saved server-side even if the user already left the task, so the menu must refresh anyway.
-    this.currentContentService.forceNavMenuReload();
-    // Ancestor scores lag until background propagation finishes. Unlock notifications reload again
-    // when they arrive; this delayed pass covers solves that grant no unlock.
-    // 3s is the wait: save-grade queues ancestor result/permission propagation, which usually
-    // lands within a few seconds, while a shorter reload often still reads the stale scores.
-    // Three seconds is long enough for that typical catch-up and short enough that a learner
-    // who stays on the item sees updated nav/progress without navigating away.
+    // Ancestor scores lag until background propagation finishes. Reload the nav once after 3s:
+    // save-grade queues that work, which usually lands within a few seconds.
     timer(3000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.currentContentService.forceNavMenuReload();
-      this.store.dispatch(fromItemContent.itemByIdPageActions.refresh());
     });
     // A late score from a task being torn down after navigation must not patch the newly displayed content.
     if (!isScoreForRoute(event, this.route())) return;

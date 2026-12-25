@@ -1,8 +1,6 @@
 import { TestScheduler } from 'rxjs/testing';
 import { ForumNewMessageNotification, ItemsUnlockedNotification } from 'src/app/models/notification';
-import { Store } from '@ngrx/store';
 import { CurrentContentService } from 'src/app/services/current-content.service';
-import { fromItemContent } from 'src/app/items/store';
 import { notificationWebsocketActions } from './notification.actions';
 import { refreshProgressOnItemsUnlockedEffect } from './notification-progress.effects';
 
@@ -35,35 +33,31 @@ const forumNotification: ForumNewMessageNotification = {
 };
 
 describe('refreshProgressOnItemsUnlockedEffect', () => {
-  it('reloads nav and current item progress when an items.unlocked notification arrives', () => {
+  it('reloads the nav when an items.unlocked notification arrives', () => {
     testScheduler.run(({ hot, flush }) => {
       const currentContent = jasmine.createSpyObj<CurrentContentService>('CurrentContentService', [ 'forceNavMenuReload' ]);
-      const store = jasmine.createSpyObj<Store>('Store', [ 'dispatch' ]);
       const actions$ = hot('-a-|', {
         a: notificationWebsocketActions.notificationReceived({ notification: itemsUnlockedNotification }),
       });
 
-      refreshProgressOnItemsUnlockedEffect(actions$, currentContent, store as never).subscribe();
+      refreshProgressOnItemsUnlockedEffect(actions$, currentContent).subscribe();
       flush();
 
       expect(currentContent.forceNavMenuReload).toHaveBeenCalledTimes(1);
-      expect(store.dispatch).toHaveBeenCalledWith(fromItemContent.itemByIdPageActions.refresh());
     });
   });
 
-  it('does not reload progress for other notification types', () => {
+  it('does not reload the nav for other notification types', () => {
     testScheduler.run(({ hot, flush }) => {
       const currentContent = jasmine.createSpyObj<CurrentContentService>('CurrentContentService', [ 'forceNavMenuReload' ]);
-      const store = jasmine.createSpyObj<Store>('Store', [ 'dispatch' ]);
       const actions$ = hot('-a-|', {
         a: notificationWebsocketActions.notificationReceived({ notification: forumNotification }),
       });
 
-      refreshProgressOnItemsUnlockedEffect(actions$, currentContent, store as never).subscribe();
+      refreshProgressOnItemsUnlockedEffect(actions$, currentContent).subscribe();
       flush();
 
       expect(currentContent.forceNavMenuReload).not.toHaveBeenCalled();
-      expect(store.dispatch).not.toHaveBeenCalled();
     });
   });
 });

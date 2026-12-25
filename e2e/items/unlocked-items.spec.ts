@@ -44,9 +44,15 @@ test('unlocks dependent chapter after a fresh temp user grades the task', async 
   const gradeInput = taskFrame.locator('input[name="grade"]');
   await expect(gradeInput).toBeVisible();
   await gradeInput.fill('100');
+  const saveGradeResponse = page.waitForResponse(response =>
+    response.url().includes('/items/save-grade') && response.request().method() === 'POST'
+  );
   await taskFrame.getByRole('link', { name: 'platform.validate(\'done\')' }).click();
-  await expect.soft(page.getByText('Unlocked content')).toBeVisible();
-  await expect.soft(page.locator('alg-unlocked-items-modal').getByText('Chapter with a prerequisite')).toBeVisible();
+  const saveGradeBody = await (await saveGradeResponse).json();
+  // The parent chapter unlocks the dependent chapter, so save-grade itself reports no direct unlock.
+  expect(saveGradeBody.data.unlocked_items).toEqual([]);
+  await expect(page.getByText('Unlocked content')).toBeVisible();
+  await expect(page.locator('alg-unlocked-items-modal').getByText('Chapter with a prerequisite')).toBeVisible();
 });
 
 test('check chapter is locked message for temp user', async ({ page, itemContentPage }) => {
